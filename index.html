@@ -3,62 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f7fb">
-  <title>رفاق ثالث ثانوي</title>
+  <meta name="theme-color" content="#f6f7fb">
+  <title>Hive — رفاق ثالث ثانوي</title>
   <style>
     :root {
-      --bg: #f4f7fb; --card: #fff; --ink: #182234; --muted: #68758a;
-      --line: #e5eaf1; --primary: #4759d6; --primary-soft: #eef0ff;
-      --green: #15805d; --red: #bb3c4c; --shadow: 0 8px 24px rgba(26,40,75,.07);
+      color-scheme: light;
+      --bg: #f6f7fb; --card: #fff; --ink: #202335; --muted: #74788b;
+      --line: #e9eaf0; --primary: #6d5ce8; --primary-soft: color-mix(in srgb, var(--primary) 11%, transparent);
+      --green: #168260; --red: #c8495d; --shadow: 0 8px 28px rgba(35,31,76,.055);
+      --surface: #f8f8fc; --control: #fff;
+      font-size: 16px;
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
     }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #11121a; --card: #1b1c27; --ink: #f1f0f7; --muted: #a4a4b5;
+      --line: #30313f; --primary-soft: color-mix(in srgb, var(--primary) 18%, transparent);
+      --green: #59c59b; --red: #ff8291; --shadow: 0 8px 26px rgba(0,0,0,.2);
+      --surface: #22232f; --control: #22232f;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); }
+    body { margin: 0; background: var(--bg); color: var(--ink); transition: background .2s, color .2s; }
     button, input, select, textarea { font: inherit; }
     button { cursor: pointer; }
-    .wrap { max-width: 1050px; margin: auto; padding: 18px; }
+    .wrap { max-width: 1060px; margin: auto; padding: 22px 20px 104px; }
     .login-wrap { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
-    .login-card, .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
-    .login-card { width: min(100%, 440px); padding: 28px; }
+    .login-card, .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
+    .login-card { width: min(100%, 440px); padding: 30px; }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon { background: var(--primary-soft); color: var(--primary); border-radius: 14px; padding: 12px; font-size: 24px; }
-    h1 { font-size: 1.45rem; margin: 0; }
-    h2 { font-size: 1.2rem; margin: 0 0 14px; }
+    .brand-icon { background: var(--primary-soft); color: var(--primary); border-radius: 16px; width: 48px; height: 48px; display: grid; place-items: center; font-size: 25px; }
+    h1 { font-size: 1.35rem; letter-spacing: -.03em; margin: 0; }
+    h2 { font-size: 1.16rem; margin: 0 0 14px; letter-spacing: -.02em; }
     h3 { font-size: 1rem; margin: 0 0 8px; }
     p { line-height: 1.7; }
     .muted { color: var(--muted); }
     .small { font-size: .88rem; }
     .field { display: grid; gap: 7px; margin: 14px 0; }
-    input, select, textarea { width: 100%; border: 1px solid var(--line); background: #fff; border-radius: 11px; padding: 11px 12px; color: var(--ink); }
+    input, select, textarea { width: 100%; border: 1px solid var(--line); background: var(--control); border-radius: 13px; padding: 12px 13px; color: var(--ink); }
     textarea { min-height: 88px; resize: vertical; }
-    input:focus, select:focus, textarea:focus { outline: 2px solid #cbd0ff; border-color: var(--primary); }
-    .btn { border: 0; border-radius: 11px; background: var(--primary); color: #fff; padding: 11px 15px; font-weight: 700; }
+    input:focus, select:focus, textarea:focus { outline: 3px solid var(--primary-soft); border-color: var(--primary); }
+    .btn { border: 0; border-radius: 13px; background: var(--primary); color: #fff; padding: 11px 16px; font-weight: 700; transition: transform .15s, opacity .15s; }
+    .btn:active { transform: scale(.98); }
     .btn.secondary { color: var(--primary); background: var(--primary-soft); }
-    .btn.ghost { color: var(--muted); background: transparent; border: 1px solid var(--line); }
-    .btn.danger { background: #fff0f1; color: var(--red); }
+    .btn.ghost { color: var(--muted); background: var(--surface); border: 1px solid var(--line); }
+    .btn.danger { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
     .btn:disabled { opacity: .5; cursor: not-allowed; }
     .full { width: 100%; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .topbar .brand-icon { font-size: 20px; padding: 9px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 4px 0 22px; }
+    .topbar .brand-icon { width: 43px; height: 43px; font-size: 21px; }
     .welcome { font-size: .9rem; color: var(--muted); }
-    .nav { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; }
-    .nav button { white-space: nowrap; border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 999px; padding: 9px 13px; }
-    .nav button.active { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); font-weight: 700; }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .card { padding: 18px; margin-bottom: 14px; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .stat { background: #f7f8fc; border-radius: 13px; padding: 14px; }
-    .stat strong { display: block; font-size: 1.35rem; margin-top: 4px; }
+    .nav { display: flex; gap: 7px; overflow-x: auto; padding: 5px; margin-bottom: 17px; scrollbar-width: none; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav button { white-space: nowrap; border: 0; background: transparent; color: var(--muted); border-radius: 12px; padding: 10px 13px; }
+    .nav button.active { color: var(--primary); background: var(--primary-soft); font-weight: 750; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    .card { padding: 21px; margin-bottom: 15px; }
+    .hero { background: linear-gradient(125deg, var(--primary-soft), var(--card) 70%); }
+    .hero h2 { font-size: 1.42rem; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+    .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 14px; color: var(--muted); }
+    .stat strong { display: block; color: var(--ink); font-size: 1.35rem; margin-top: 4px; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .item { padding: 14px 0; border-bottom: 1px solid var(--line); }
     .item:last-child { border-bottom: 0; }
-    .pill { display: inline-block; padding: 4px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: .8rem; }
+    .pill { display: inline-block; padding: 5px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: .8rem; }
     .options { display: grid; gap: 9px; margin: 16px 0; }
-    .option { text-align: right; border: 1px solid var(--line); color: var(--ink); background: #fff; padding: 12px; border-radius: 11px; }
+    .option { text-align: right; border: 1px solid var(--line); color: var(--ink); background: var(--control); padding: 13px; border-radius: 13px; }
     .option.selected { border-color: var(--primary); background: var(--primary-soft); }
     .option.correct { border-color: var(--green); background: #eaf8f2; }
-    .notice { padding: 12px; border-radius: 11px; background: #f7f8fc; color: var(--muted); }
-    .notice.error { background: #fff0f1; color: var(--red); }
+    :root[data-theme="dark"] .option.correct, :root[data-theme="dark"] .notice.success { background: #173c32; }
+    :root[data-theme="dark"] .notice.error { background: #41252d; }
+    .notice { padding: 13px; border-radius: 13px; background: var(--surface); color: var(--muted); }
+    .notice.error { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
     .notice.success { background: #eaf8f2; color: var(--green); }
     .empty { padding: 18px 0; text-align: center; color: var(--muted); }
     .rank { display: flex; gap: 12px; align-items: center; }
@@ -68,11 +84,26 @@
     .actions { display: flex; gap: 7px; flex-wrap: wrap; }
     .login-tabs { display: flex; gap: 8px; margin: 18px 0; }
     .login-tabs button { flex: 1; }
-    #status { position: fixed; inset-inline: 12px; bottom: 12px; z-index: 3; max-width: 600px; margin: auto; }
+    .settings-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+    .settings-row:last-child { border-bottom: 0; }
+    .settings-row > div { min-width: 0; }
+    .settings-control { width: min(48%, 230px); }
+    #darkModeSetting { width: 24px; height: 24px; accent-color: var(--primary); }
+    .timer { color: var(--primary); font-weight: 750; font-variant-numeric: tabular-nums; }
+    #status { position: fixed; inset-inline: 12px; bottom: 82px; z-index: 5; max-width: 600px; margin: auto; }
     @media (max-width: 650px) {
-      .wrap { padding: 12px; } .grid { grid-template-columns: 1fr; }
-      .stats { gap: 7px; } .stat { padding: 11px; } .stat strong { font-size: 1.1rem; }
-      .card { padding: 15px; } .login-card { padding: 22px; }
+      .wrap { padding: 14px 13px 95px; } .grid { grid-template-columns: 1fr; }
+      .stats { gap: 7px; } .stat { padding: 11px 9px; font-size: .85rem; } .stat strong { font-size: 1.12rem; }
+      .card { padding: 17px; border-radius: 19px; } .login-card { padding: 22px; }
+      .topbar { margin: 0 2px 17px; }
+      .nav { position: fixed; z-index: 4; bottom: max(10px, env(safe-area-inset-bottom)); inset-inline: 10px; margin: 0 auto; max-width: 630px; padding: 6px; box-shadow: 0 6px 24px rgba(20,20,40,.12); }
+      .nav button { flex: 1 0 auto; padding: 10px 11px; font-size: .86rem; }
+      .settings-row { align-items: flex-start; flex-direction: column; gap: 7px; }
+      .settings-control { width: 100%; }
+      #status { bottom: 84px; }
+    }
+    @media (min-width: 651px) {
+      .nav { position: sticky; top: 10px; z-index: 4; }
     }
   </style>
 </head>
@@ -90,8 +121,40 @@
     const configured = SUPABASE_URL.startsWith("https://") &&
       !SUPABASE_URL.includes("ضع-") && !SUPABASE_PUBLISHABLE_KEY.includes("ضع-");
     const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
-    const state = { user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin" };
+    const SETTINGS_KEY = "hive-settings-v1";
+    const DEFAULT_SETTINGS = { darkMode: false, themeColor: "#6d5ce8", fontSize: 16, timerMinutes: 0 };
+    function loadSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        const colors = ["#6d5ce8", "#3176d2", "#168260", "#ca7b21", "#d64f70"];
+        return {
+          darkMode: Boolean(saved.darkMode),
+          themeColor: colors.includes(saved.themeColor) ? saved.themeColor : DEFAULT_SETTINGS.themeColor,
+          fontSize: [14, 16, 18, 20].includes(Number(saved.fontSize)) ? Number(saved.fontSize) : DEFAULT_SETTINGS.fontSize,
+          timerMinutes: [0, 5, 10, 15, 20].includes(Number(saved.timerMinutes)) ? Number(saved.timerMinutes) : DEFAULT_SETTINGS.timerMinutes
+        };
+      } catch (error) {
+        console.warn("Could not load Hive settings.", error);
+        return { ...DEFAULT_SETTINGS };
+      }
+    }
+    const state = { user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", settings: loadSettings() };
     const app = document.getElementById("app");
+    let quizInterval = null;
+
+    function applySettings() {
+      document.documentElement.dataset.theme = state.settings.darkMode ? "dark" : "light";
+      document.documentElement.style.setProperty("--primary", state.settings.themeColor);
+      document.documentElement.style.fontSize = `${state.settings.fontSize}px`;
+      document.querySelector('meta[name="theme-color"]').content = state.settings.darkMode ? "#11121a" : "#f6f7fb";
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+      } catch (error) {
+        console.warn("Could not save Hive settings.", error);
+        notify("تعذّر حفظ الإعدادات على هذا الجهاز.", "error");
+      }
+    }
+    applySettings();
 
     function esc(value) {
       return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -179,7 +242,7 @@
     function authView() {
       if (!configured) {
         app.innerHTML = `<main class="login-wrap"><section class="login-card">
-          <div class="brand"><div class="brand-icon">📚</div><div><h1>رفاق ثالث ثانوي</h1><div class="muted small">مذاكرة جماعية</div></div></div>
+          <div class="brand"><div class="brand-icon">🐝</div><div><h1>Hive</h1><div class="muted small">رفاق ثالث ثانوي</div></div></div>
           <p>قبل تسجيل الدخول، أضف رابط مشروع Supabase ومفتاح <b>publishable</b> في أعلى ملف <code>index.html</code>.</p>
           <div class="notice">لا تستخدم مفتاح service_role أو أي مفتاح سري في هذه الصفحة.</div>
         </section></main>`;
@@ -187,7 +250,7 @@
       }
       const signingUp = state.authMode === "signup";
       app.innerHTML = `<main class="login-wrap"><section class="login-card">
-        <div class="brand"><div class="brand-icon">📚</div><div><h1>رفاق ثالث ثانوي</h1><div class="muted small">مساحة مذاكرة مشتركة وآمنة</div></div></div>
+        <div class="brand"><div class="brand-icon">🐝</div><div><h1>Hive</h1><div class="muted small">مساحة مذاكرة مشتركة وآمنة</div></div></div>
         <div class="login-tabs">
           <button class="btn ${signingUp ? "ghost" : ""}" id="showSignin">دخول</button>
           <button class="btn ${signingUp ? "" : "ghost"}" id="showSignup">حساب جديد</button>
@@ -225,10 +288,10 @@
 
     function shell(content) {
       app.innerHTML = `<main class="wrap">
-        <header class="topbar"><div class="brand"><div class="brand-icon">📚</div>
-          <div><h1>رفاق ثالث ثانوي</h1><div class="welcome">مرحبًا، ${esc(displayName(state.profile, state.user.email))}</div></div>
+        <header class="topbar"><div class="brand"><div class="brand-icon">🐝</div>
+          <div><h1>Hive</h1><div class="welcome">مرحبًا، ${esc(displayName(state.profile, state.user.email))}</div></div>
         </div><button class="btn ghost" id="logoutBtn">خروج</button></header>
-        <nav class="nav">${["الرئيسية", "بنك الأسئلة", "اختبار سريع", "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها"].map(name =>
+        <nav class="nav">${["الرئيسية", "بنك الأسئلة", "اختبار سريع", "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", "الإعدادات"].map(name =>
           `<button data-tab="${esc(name)}" class="${state.tab === name ? "active" : ""}">${esc(name)}</button>`).join("")}</nav>
         ${content}
       </main>`;
@@ -242,7 +305,7 @@
 
     function homeView() {
       const upcoming = state.exams.find(exam => new Date(exam.exam_at) > new Date());
-      return `<section class="card"><h2>مساحة مذاكرتكم</h2>
+      return `<section class="card hero"><h2>أهلًا بك في Hive 🐝</h2>
         <p class="muted">أضيفوا الأسئلة، اختبروا أنفسكم، وتابعوا الاستعداد للاختبارات.</p>
         <div class="stats">
           <div class="stat">أسئلة البنك<strong>${state.questions.length}</strong></div>
@@ -301,12 +364,13 @@
         <button class="btn" id="newQuiz">اختبار جديد</button></section>`;
       const question = state.quiz.questions[state.quiz.index];
       const answer = state.quiz.answers[state.quiz.index];
-      return `<section class="card"><div class="row"><span class="pill">${esc(question.subject)}</span><span class="muted">السؤال ${state.quiz.index + 1} من ١٠</span></div>
+      return `<section class="card"><div class="row"><span class="pill">${esc(question.subject)}</span>
+        <div class="actions"><span class="muted">السؤال ${state.quiz.index + 1} من ١٠</span>${state.quiz.deadline ? '<span class="timer" id="quizTimer"></span>' : ""}</div></div>
         <h2 style="margin-top:18px">${esc(question.question_text)}</h2>
         <div class="options">${question.choices.map((choice, index) => `<button class="option ${answer === index ? "selected" : ""} ${answer !== undefined && index === question.correct_index ? "correct" : ""}" data-answer="${index}" ${answer !== undefined ? "disabled" : ""}>${esc(choice)}</button>`).join("")}</div>
         ${answer !== undefined ? `<div class="notice ${answer === question.correct_index ? "success" : "error"}"><strong>${answer === question.correct_index ? "إجابة صحيحة!" : `الإجابة الصحيحة: ${esc(question.choices[question.correct_index])}`}</strong><br>${esc(question.explanation)}</div>` : ""}
         <div class="row"><button class="btn ghost" id="prevQuestion" ${state.quiz.index === 0 ? "disabled" : ""}>السابق</button><span class="spacer"></span>
-          <button class="btn" id="nextQuestion" ${answer === undefined ? "disabled" : ""}>${state.quiz.index === 9 ? "إنهاء الاختبار" : "التالي"}</button></div>
+          <button class="btn" id="nextQuestion" ${answer === undefined || state.quiz.submitting ? "disabled" : ""}>${state.quiz.index === 9 ? "إنهاء الاختبار" : "التالي"}</button></div>
       </section>`;
     }
 
@@ -343,6 +407,38 @@
       </section>`;
     }
 
+    function settingsView() {
+      const colors = [
+        ["#6d5ce8", "بنفسجي"], ["#3176d2", "أزرق"], ["#168260", "أخضر"],
+        ["#ca7b21", "ذهبي"], ["#d64f70", "وردي"]
+      ];
+      return `<section class="card"><h2>الإعدادات</h2>
+        <p class="muted small">خصّص Hive بالطريقة التي تناسبك. إعدادات المظهر والمؤقت محفوظة على هذا الجهاز.</p>
+        <div class="settings-row"><div><strong>الوضع الليلي</strong><div class="muted small">تغيير ألوان التطبيق لتناسب الليل</div></div>
+          <div class="settings-control"><input id="darkModeSetting" type="checkbox" ${state.settings.darkMode ? "checked" : ""} aria-label="الوضع الليلي"></div></div>
+        <label class="settings-row"><div><strong>لون التطبيق</strong><div class="muted small">اختر اللون الأساسي للأزرار</div></div>
+          <select class="settings-control" id="themeColorSetting">${colors.map(([value, name]) => `<option value="${value}" ${state.settings.themeColor === value ? "selected" : ""}>${name}</option>`).join("")}</select></label>
+        <label class="settings-row"><div><strong>حجم الخط</strong><div class="muted small">غيّر حجم النصوص في التطبيق</div></div>
+          <select class="settings-control" id="fontSizeSetting">
+            ${[[14,"صغير"],[16,"متوسط"],[18,"كبير"],[20,"كبير جدًا"]].map(([value,label]) => `<option value="${value}" ${state.settings.fontSize === value ? "selected" : ""}>${label}</option>`).join("")}
+          </select></label>
+        <label class="settings-row"><div><strong>عدد أسئلة الاختبار</strong><div class="muted small">ثابت على ١٠ للحفاظ على توافق النقاط مع قاعدة البيانات الحالية.</div></div>
+          <select class="settings-control" disabled aria-label="عدد أسئلة الاختبار"><option selected>١٠ أسئلة</option></select></label>
+        <label class="settings-row"><div><strong>مؤقت الاختبار</strong><div class="muted small">يُطبّق على الاختبارات الجديدة؛ غير المجاب يُحسب خطأ عند الانتهاء.</div></div>
+          <select class="settings-control" id="timerSetting">
+            ${[[0,"بدون مؤقت"],[5,"٥ دقائق"],[10,"١٠ دقائق"],[15,"١٥ دقيقة"],[20,"٢٠ دقيقة"]].map(([value,label]) => `<option value="${value}" ${state.settings.timerMinutes === value ? "selected" : ""}>${label}</option>`).join("")}
+          </select></label>
+      </section>
+      <section class="card"><h2>الاسم الظاهر</h2><form id="displayNameForm">
+        <label class="field">الاسم<input name="display_name" maxlength="60" required value="${esc(displayName(state.profile, state.user.email))}"></label>
+        <button class="btn" type="submit">حفظ الاسم</button>
+      </form></section>
+      <section class="card"><h2>تغيير كلمة المرور</h2><form id="passwordForm">
+        <label class="field">كلمة المرور الجديدة<input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <button class="btn" type="submit">تحديث كلمة المرور</button>
+      </form></section>`;
+    }
+
     function render() {
       if (!state.user) return authView();
       let content = "";
@@ -352,11 +448,14 @@
       if (state.tab === "مواعيد الاختبارات") content = examsView();
       if (state.tab === "النقاط الأسبوعية") content = pointsView();
       if (state.tab === "أراجعها") content = reviewView();
+      if (state.tab === "الإعدادات") content = settingsView();
       shell(content);
       bindEvents();
     }
 
     function bindEvents() {
+      if (quizInterval) clearInterval(quizInterval);
+      quizInterval = null;
       document.getElementById("goQuiz")?.addEventListener("click", () => { state.tab = "اختبار سريع"; render(); });
       document.getElementById("questionSearch")?.addEventListener("input", event => {
         state.search = event.target.value;
@@ -403,7 +502,10 @@
       });
       document.getElementById("startQuiz")?.addEventListener("click", () => {
         const shuffled = [...state.questions].sort(() => Math.random() - 0.5).slice(0, 10);
-        state.quiz = { questions: shuffled, index: 0, answers: [], submitted: false, score: 0 };
+        state.quiz = {
+          questions: shuffled, index: 0, answers: [], submitted: false, submitting: false, score: 0,
+          deadline: state.settings.timerMinutes ? Date.now() + state.settings.timerMinutes * 60000 : null
+        };
         render();
       });
       document.querySelectorAll("[data-answer]").forEach(button => button.onclick = () => {
@@ -413,19 +515,49 @@
       document.getElementById("prevQuestion")?.addEventListener("click", () => { state.quiz.index--; render(); });
       document.getElementById("nextQuestion")?.addEventListener("click", async () => {
         if (state.quiz.index < 9) { state.quiz.index++; render(); return; }
-        try {
-          const { data, error } = await supabase.rpc("submit_quiz", {
-            p_question_ids: state.quiz.questions.map(question => question.id),
-            p_answers: state.quiz.answers
-          });
-          if (error) throw error;
-          state.quiz.score = data;
-          state.quiz.submitted = true;
-          await loadAndRender();
-          render();
-        } catch (error) { showError(error); }
+        await submitQuiz();
       });
       document.getElementById("newQuiz")?.addEventListener("click", () => { state.quiz = null; render(); });
+      document.getElementById("darkModeSetting")?.addEventListener("change", event => {
+        state.settings.darkMode = event.target.checked;
+        applySettings();
+        render();
+      });
+      document.getElementById("themeColorSetting")?.addEventListener("change", event => {
+        state.settings.themeColor = event.target.value;
+        applySettings();
+        render();
+      });
+      document.getElementById("fontSizeSetting")?.addEventListener("change", event => {
+        state.settings.fontSize = Number(event.target.value);
+        applySettings();
+        render();
+      });
+      document.getElementById("timerSetting")?.addEventListener("change", event => {
+        state.settings.timerMinutes = Number(event.target.value);
+        applySettings();
+        render();
+      });
+      document.getElementById("displayNameForm")?.addEventListener("submit", async event => {
+        event.preventDefault();
+        const name = event.currentTarget.elements.display_name.value.trim();
+        try {
+          const { error } = await supabase.from("profiles").update({ display_name: name }).eq("id", state.user.id);
+          if (error) throw error;
+          await loadAndRender();
+          notify("تم تحديث الاسم.");
+        } catch (error) { showError(error); }
+      });
+      document.getElementById("passwordForm")?.addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        try {
+          const { error } = await supabase.auth.updateUser({ password: form.elements.password.value });
+          if (error) throw error;
+          form.reset();
+          notify("تم تحديث كلمة المرور.");
+        } catch (error) { showError(error); }
+      });
       document.getElementById("examForm")?.addEventListener("submit", async event => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -457,6 +589,47 @@
           await loadAndRender();
         } catch (error) { showError(error); }
       });
+      if (state.quiz && !state.quiz.submitted && state.quiz.deadline) {
+        const updateTimer = () => {
+          if (!state.quiz || state.quiz.submitted) return;
+          const seconds = Math.max(0, Math.ceil((state.quiz.deadline - Date.now()) / 1000));
+          const timer = document.getElementById("quizTimer");
+          if (timer) timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+          if (!seconds) {
+            clearInterval(quizInterval);
+            state.quiz.answers = state.quiz.questions.map((question, index) =>
+              state.quiz.answers[index] ?? (question.correct_index + 1) % question.choices.length
+            );
+            void submitQuiz();
+          }
+        };
+        updateTimer();
+        quizInterval = setInterval(updateTimer, 1000);
+      }
+    }
+
+    async function submitQuiz() {
+      if (!state.quiz || state.quiz.submitted || state.quiz.submitting) return;
+      state.quiz.submitting = true;
+      state.quiz.deadline = null;
+      if (quizInterval) clearInterval(quizInterval);
+      state.quiz.answers = state.quiz.questions.map((question, index) =>
+        state.quiz.answers[index] ?? (question.correct_index + 1) % question.choices.length
+      );
+      try {
+        const { data, error } = await supabase.rpc("submit_quiz", {
+          p_question_ids: state.quiz.questions.map(question => question.id),
+          p_answers: state.quiz.answers
+        });
+        if (error) throw error;
+        state.quiz.score = data;
+        state.quiz.submitted = true;
+        await loadAndRender();
+      } catch (error) {
+        state.quiz.submitting = false;
+        showError(error);
+        render();
+      }
     }
 
     if (supabase) {
