@@ -95,6 +95,16 @@
     .clock { width: 230px; height: 230px; margin: 14px auto; display: grid; place-content: center; text-align: center; border-radius: 50%; background: radial-gradient(closest-side, var(--card) 89%, transparent 90%), conic-gradient(var(--primary) var(--part, 0%), var(--surface) 0); }
     .clock strong { font-size: 2.9rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
     details summary { cursor: pointer; font-weight: 700; }
+    .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+    .month .weekday { color: var(--muted); font-size: .72rem; padding: 4px 0; }
+    .day { min-height: 48px; padding: 5px 0; display: grid; align-content: center; justify-items: center; gap: 4px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink); }
+    .day.today { border-color: var(--primary); font-weight: 800; }
+    .day.active { background: var(--primary); color: #fff; }
+    .dots { display: flex; gap: 3px; height: 6px; }
+    .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+    .dot.exam { background: var(--red); }
+    .day.active .dot { background: #fff; }
+    .note-body { min-height: 45vh; line-height: 1.8; }
     .menu-item { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; font-weight: 700; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
     .card { padding: 21px; margin-bottom: 15px; }
@@ -184,7 +194,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -209,7 +219,7 @@
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, editingQuestion: state.editingQuestion,
+          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
@@ -232,6 +242,7 @@
         state.subjectId = saved.subjectId || null;
         state.flash = saved.flash || null;
         state.study = saved.study || null;
+        state.noteId = saved.noteId || null;
         state.editingQuestion = saved.editingQuestion || null;
         if (saved.quiz?.submitting) {
           // لا نعرف هل وصلت النتيجة، فلا نعيد إرسالها حتى لا تُحسب النقاط مرتين.
@@ -243,7 +254,7 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = [];
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
@@ -314,7 +325,7 @@
       return true;
     }
     async function refreshData() {
-      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts] = await Promise.all([
+      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("exams").select("*").order("exam_at", { ascending: true }),
         supabase.from("weekly_scores").select("*").eq("week_start", weekStart()).order("points", { ascending: false }),
@@ -327,9 +338,10 @@
         supabase.from("flashcards").select("id,subject_id,term,lesson_id,front,back,known,box,due_on,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }),
         supabase.from("tasks").select("id,title,subject_id,due_date,done_at,created_at").eq("user_id", state.user.id).order("created_at", { ascending: true }),
         supabase.from("study_sessions").select("id,subject_id,minutes,ended_at").eq("user_id", state.user.id).gte("ended_at", studyWeekStart().toISOString()),
-        supabase.from("quiz_attempts").select("id,subject,total,score,points,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }).limit(200)
+        supabase.from("quiz_attempts").select("id,subject,total,score,points,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }).limit(200),
+        supabase.from("notes").select("id,subject_id,title,body,pinned,updated_at").eq("user_id", state.user.id).order("updated_at", { ascending: false })
       ]);
-      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts]) {
+      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes]) {
         if (result.error) throw result.error;
       }
       state.questions = questions.data;
@@ -345,6 +357,9 @@
       state.tasks = tasks.data;
       state.sessions = sessions.data;
       state.attempts = attempts.data;
+      state.notes = notes.data;
+      if (state.noteId && state.noteId !== "new" && !state.notes.some(note => note.id === state.noteId)) state.noteId = null;
+      if (state.noteSubject && !state.subjects.some(subject => subject.id === state.noteSubject)) state.noteSubject = "";
       if (state.flash && !state.subjects.some(subject => subject.id === state.flash.subjectId)) { state.flash = null; state.study = null; }
       if (state.flash?.editing && !state.cards.some(card => card.id === state.flash.editing)) state.flash.editing = null;
       if (state.editingTask && !state.tasks.some(task => task.id === state.editingTask)) state.editingTask = null;
@@ -476,7 +491,7 @@
     readCodeFromLink();
     addEventListener("hashchange", () => { readCodeFromLink(); if (!state.user) authView(); });
 
-    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة";
+    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة", CALENDAR = "التقويم", NOTES = "الملاحظات";
     const NAV = [
       ["الرئيسية", "الرئيسية", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
       ["المواد", "المواد", "M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"],
@@ -489,6 +504,7 @@
     function openTab(tab) {
       if (tab === "المواد") { state.subjectId = null; state.managing = false; state.addingTo = null; }
       if (tab === "اختبار سريع") state.history = null;
+      if (tab === NOTES) state.noteId = null;
       if (tab === FLASH) { state.flash = null; state.study = null; }
       state.tab = tab;
       render();
@@ -514,7 +530,7 @@
     }
 
     function moreView() {
-      const pages = [TASKS, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
+      const pages = [CALENDAR, TASKS, NOTES, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
       return `<div class="page-head"><h2>المزيد</h2></div><section class="card">
         ${pages.map(page => `<button class="item row menu-item" data-tab="${page}">${page}<span class="muted" aria-hidden="true">‹</span></button>`).join("")}
         <button class="item row menu-item" id="logoutBtn" style="color:var(--red)">خروج</button></section>`;
@@ -737,6 +753,7 @@
           <button class="btn secondary" data-tab="${FLASH}">افتح البطاقات</button>`}
         </section><section class="card"><h3>أقرب اختبار</h3>
           ${upcoming ? `<p>${esc(upcoming.subject)} — ${esc(upcoming.title)}</p><p class="countdown">${esc(countdown(upcoming.exam_at))}</p><span class="muted small">${esc(formatDate(upcoming.exam_at))}</span>` : `<p class="muted">لا توجد مواعيد قادمة. أضف موعدًا من صفحة المواعيد.</p>`}
+          <button class="btn secondary" data-tab="${CALENDAR}" style="margin-top:12px">افتح التقويم</button>
         </section><section class="card"><h3>المهام</h3>
           ${todayTasks().slice(0, 4).map(taskRow).join("") || `<p class="muted small">لا شيء مطلوب اليوم.</p>`}
           <button class="btn secondary" data-tab="${TASKS}" style="margin-top:12px">كل المهام</button>
@@ -1140,7 +1157,7 @@
       if (busyLessons.has(id)) return;
       busyLessons.add(id);
       const task = state.tasks.find(item => item.id === id), before = task.done_at;
-      const show = value => { task.done_at = value; if ([TASKS, "الرئيسية"].includes(state.tab)) render(); };
+      const show = value => { task.done_at = value; if ([TASKS, CALENDAR, "الرئيسية"].includes(state.tab)) render(); };
       const value = before ? null : new Date().toISOString();
       show(value);
       try {
@@ -1174,6 +1191,148 @@
           finish();
           await loadAndRender();
           notify(editing ? "حُفظت المهمة." : "أُضيفت المهمة.");
+        });
+      });
+    }
+
+    // ===== التقويم: يجمع مواعيد الاختبارات والمهام =====
+    const asDate = day => new Date(`${day}T12:00:00`);
+    function calendarView() {
+      state.calendar ??= { month: localDay().slice(0, 7), day: localDay() };
+      const { month, day } = state.calendar, first = asDate(`${month}-01`);
+      const events = {};
+      const add = (key, kind) => { (events[key] ??= new Set()).add(kind); };
+      state.exams.forEach(exam => add(localDay(new Date(exam.exam_at)), "exam"));
+      openTasks().forEach(task => { if (task.due_date) add(task.due_date, "task"); });
+      const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      const days = Array.from({ length: count }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
+      return `<section class="card"><div class="row"><button class="btn ghost small" id="prevMonth" aria-label="الشهر السابق">›</button><h2 style="margin:0">${first.toLocaleDateString("ar-u-ca-gregory", { month: "long", year: "numeric" })}</h2><button class="btn ghost small" id="nextMonth" aria-label="الشهر التالي">‹</button></div>
+          <div class="month" style="margin-top:14px">${["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"].map(name => `<span class="weekday">${name}</span>`).join("")}
+            ${days.map((key, index) => `<button class="day ${key === localDay() ? "today" : ""} ${key === day ? "active" : ""}" data-day="${key}" aria-pressed="${key === day}" aria-label="${esc(dueLabel(key))}${events[key]?.has("exam") ? "، موعد اختبار" : ""}${events[key]?.has("task") ? "، مهام" : ""}" ${index ? "" : `style="grid-column-start:${first.getDay() + 1}"`}>${index + 1}<span class="dots">${["exam", "task"].filter(kind => events[key]?.has(kind)).map(kind => `<i class="dot ${kind}"></i>`).join("")}</span></button>`).join("")}</div>
+          <div class="row" style="margin-top:12px"><span class="muted small"><i class="dot exam"></i> اختبار &nbsp; <i class="dot"></i> مهمة</span>${day === localDay() && month === day.slice(0, 7) ? "" : `<button class="link small" id="goToday">العودة لليوم</button>`}</div></section>
+        ${dayView(day)}`;
+    }
+    function dayView(day) {
+      const exams = state.exams.filter(exam => localDay(new Date(exam.exam_at)) === day);
+      const tasks = state.tasks.filter(task => task.due_date === day).sort((a, b) => Boolean(a.done_at) - Boolean(b.done_at));
+      return `<section class="card"><h3 style="margin-bottom:2px">${esc(dueLabel(day))}</h3><p class="muted small" style="margin-top:0">${esc(asDate(day).toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }))}</p>
+          ${exams.map(exam => `<div class="item row"><span><span class="pill">اختبار</span> <strong>${esc(exam.title)}</strong><br><span class="muted small">${esc(exam.subject)}</span></span><span class="muted small">${esc(new Date(exam.exam_at).toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit" }))}</span></div>`).join("")}
+          ${tasks.map(taskRow).join("")}
+          ${exams.length || tasks.length ? "" : `<p class="muted">لا شيء في هذا اليوم.</p>`}
+          <form id="dayTaskForm" style="margin-top:14px"><label class="field">مهمة لهذا اليوم<input name="title" required maxlength="200"></label>
+            <div class="actions"><button class="btn" type="submit">إضافة المهمة</button><button class="btn ghost" type="button" id="addDayExam">+ موعد اختبار</button></div></form></section>`;
+    }
+    function bindCalendar() {
+      const calendar = state.calendar;
+      const move = step => {
+        const date = asDate(`${calendar.month}-01`);
+        date.setMonth(date.getMonth() + step);
+        calendar.month = localDay(date).slice(0, 7);
+        render();
+      };
+      on("prevMonth", () => move(-1));
+      on("nextMonth", () => move(1));
+      on("goToday", () => { state.calendar = null; render(); });
+      document.querySelectorAll("[data-day]").forEach(button => button.onclick = () => { calendar.day = button.dataset.day; render(); });
+      on("addDayExam", () => {
+        state.drafts.exam = { ...state.drafts.exam, exam_at: `${calendar.day}T08:00` };
+        saveDrafts();
+        openTab("مواعيد الاختبارات");
+        document.getElementById("examForm").scrollIntoView({ block: "center" });
+      });
+      const form = document.getElementById("dayTaskForm");
+      bindDraft(form, "day-task");
+      form?.addEventListener("submit", event => {
+        event.preventDefault();
+        const row = { title: form.elements.title.value.trim(), due_date: calendar.day };
+        void submitOnce(form, async () => {
+          const { error } = await supabase.from("tasks").insert(row).select("id");
+          if (error) throw error;
+          delete state.drafts["day-task"];
+          saveDrafts();
+          await loadAndRender();
+          notify("أُضيفت المهمة.");
+        });
+      });
+    }
+
+    // ===== الملاحظات =====
+    function filteredNotes() {
+      const needle = state.noteSearch.trim().toLocaleLowerCase("ar");
+      return state.notes.filter(note => (!state.noteSubject || note.subject_id === state.noteSubject) &&
+        (!needle || `${note.title} ${note.body}`.toLocaleLowerCase("ar").includes(needle))).sort((a, b) => b.pinned - a.pinned);
+    }
+    function notesView() {
+      return `<div class="page-head row"><h2>الملاحظات</h2><button class="add-btn" id="newNote" aria-label="ملاحظة جديدة">+</button></div>
+        ${state.drafts["note-new"] ? `<section class="card"><div class="row"><span>لديك ملاحظة لم تُحفظ</span><button class="btn secondary small" id="resumeNote">أكملها</button></div></section>` : ""}
+        ${state.notes.length ? `<section class="card"><label class="field">ابحث في ملاحظاتك<input id="noteSearch" type="search" value="${esc(state.noteSearch)}" placeholder="كلمة من العنوان أو النص"></label>
+          <label class="field">المادة<select id="noteSubject"><option value="">كل المواد</option>${noteSubjects(state.noteSubject)}</select></label></section>` : ""}
+        <div id="noteList">${noteListView()}</div>`;
+    }
+    const noteSubjects = selected => state.subjects.map(subject => `<option value="${subject.id}" ${selected === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("");
+    function noteListView() {
+      return filteredNotes().map(note => `<section class="card"><button class="lesson-check" data-note="${note.id}" style="width:100%"><span style="flex:1;min-width:0;overflow-wrap:anywhere"><strong>${esc(note.title)}</strong>${note.body ? `<br><span class="muted small">${esc(note.body.length > 120 ? `${note.body.slice(0, 120)}…` : note.body)}</span>` : ""}</span></button>
+          <div class="row" style="margin-top:10px"><span class="muted small">${esc([note.pinned && "مثبتة", subjectName(note.subject_id), formatDate(note.updated_at)].filter(Boolean).join(" · "))}${state.drafts[`note-${note.id}`] ? ` <span class="late">· تعديل لم يُحفظ</span>` : ""}</span>
+          <button class="link small" data-pin="${note.id}">${note.pinned ? "إلغاء التثبيت" : "تثبيت"}</button></div></section>`).join("")
+        || `<section class="card"><div class="empty">${state.notes.length ? "لا توجد نتائج مطابقة." : "لا توجد ملاحظات بعد.<br>اضغط علامة + واكتب أول ملاحظة."}</div></section>`;
+    }
+    function noteFormView() {
+      const note = state.notes.find(item => item.id === state.noteId);
+      return `<div class="page-head"><button class="link small" data-tab="${NOTES}">› كل الملاحظات</button><h2>${note ? "تعديل الملاحظة" : "ملاحظة جديدة"}</h2></div>
+        <section class="card"><form id="noteForm">
+          <label class="field">العنوان<input name="title" required maxlength="120" value="${esc(note?.title)}"></label>
+          <label class="field">المادة (اختياري)<select name="subject_id"><option value="">بدون مادة</option>${noteSubjects(note ? note.subject_id : state.noteSubject)}</select></label>
+          <label class="field">النص<textarea class="note-body" name="body" maxlength="20000">${esc(note?.body)}</textarea></label>
+          <div class="actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="discardNote">${note ? "تجاهل التعديل" : "إلغاء"}</button>${note ? `<button class="btn danger" type="button" id="deleteNote">حذف</button>` : ""}</div></form></section>`;
+    }
+    function bindNoteList() {
+      document.querySelectorAll("[data-note]").forEach(button => button.onclick = () => { state.noteId = button.dataset.note; render(); scrollTo(0, 0); });
+      document.querySelectorAll("[data-pin]").forEach(button => button.onclick = async () => {
+        const note = state.notes.find(item => item.id === button.dataset.pin);
+        button.disabled = true;
+        try { await saveChange(supabase.from("notes").update({ pinned: !note.pinned }).eq("id", note.id).select("id"), note.pinned ? "أُلغي التثبيت." : "ثُبّتت الملاحظة."); }
+        catch (error) { button.disabled = false; showError(error); }
+      });
+    }
+    function bindNotes() {
+      const openNew = () => { state.noteId = "new"; render(); scrollTo(0, 0); };
+      on("newNote", openNew);
+      on("resumeNote", openNew);
+      // تحديث القائمة وحدها يبقي لوحة المفاتيح مفتوحة أثناء البحث.
+      const update = () => { document.getElementById("noteList").innerHTML = noteListView(); bindNoteList(); };
+      document.getElementById("noteSearch")?.addEventListener("input", event => { state.noteSearch = event.target.value; update(); });
+      document.getElementById("noteSubject")?.addEventListener("change", event => { state.noteSubject = event.target.value; update(); });
+      bindNoteList();
+      const form = document.getElementById("noteForm"), id = state.noteId, draftKey = `note-${id}`;
+      bindDraft(form, draftKey);
+      const close = () => { delete state.drafts[draftKey]; saveDrafts(); state.noteId = null; };
+      on("discardNote", () => {
+        if (state.drafts[draftKey] && !confirm("هل تريد تجاهل ما كتبته؟")) return;
+        close(); render();
+      });
+      on("deleteNote", async () => {
+        if (!confirm("هل تريد حذف هذه الملاحظة نهائيًا؟")) return;
+        try {
+          const { data, error } = await supabase.from("notes").delete().eq("id", id).select("id");
+          if (error) throw error;
+          if (!data.length) throw new Error("لم تُحذف الملاحظة. حدّث الصفحة وحاول مرة أخرى.");
+          close();
+          await loadAndRender();
+          notify("حُذفت الملاحظة.");
+        } catch (error) { showError(error); }
+      });
+      form?.addEventListener("submit", event => {
+        event.preventDefault();
+        const row = { title: form.elements.title.value.trim(), subject_id: form.elements.subject_id.value || null, body: form.elements.body.value.trimEnd() };
+        void submitOnce(form, async () => {
+          const { data, error } = id === "new"
+            ? await supabase.from("notes").insert(row).select("id")
+            : await supabase.from("notes").update(row).eq("id", id).select("id");
+          if (error) throw error;
+          if (!data.length) throw new Error("لم تُحفظ الملاحظة. انسخ النص وحدّث الصفحة.");
+          close();
+          await loadAndRender();
+          notify("حُفظت الملاحظة.");
         });
       });
     }
@@ -1514,6 +1673,8 @@
       if (state.tab === "الرئيسية") content = homeView();
       if (state.tab === "المواد") content = subjectsView();
       if (state.tab === TASKS) content = tasksView();
+      if (state.tab === CALENDAR) content = calendarView();
+      if (state.tab === NOTES) content = state.noteId ? noteFormView() : notesView();
       if (state.tab === TIMER) content = timerView();
       if (state.tab === FLASH) content = flashcardsView();
       if (state.tab === "المزيد") content = moreView();
@@ -1612,6 +1773,8 @@
       bindFlashcards();
       bindTasks();
       bindTimer();
+      bindCalendar();
+      bindNotes();
       on("openHistory", () => { state.history = {}; render(); scrollTo(0, 0); });
       document.querySelectorAll("[data-attempt]").forEach(button => button.onclick = () => void openAttempt(button.dataset.attempt));
       document.querySelectorAll("[data-history-all]").forEach(button => button.onclick = () => { state.history.all = Boolean(button.dataset.historyAll); render(); });
@@ -1782,7 +1945,7 @@
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = [];
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
