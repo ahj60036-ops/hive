@@ -105,6 +105,16 @@
     .dot.exam { background: var(--red); }
     .day.active .dot { background: #fff; }
     .note-body { min-height: 45vh; line-height: 1.8; }
+    .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; margin-top: 10px; font-size: .72rem; color: var(--muted); }
+    .chart-scale { position: relative; width: 4.2em; }
+    .chart-scale span { position: absolute; inset-inline-end: 0; transform: translateY(-50%); white-space: nowrap; }
+    .chart-plot { height: 150px; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); border-bottom: 1px solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+    .chart-bar { display: flex; align-items: flex-end; justify-content: center; border: 0; padding: 0 1px; background: none; border-radius: 6px 6px 0 0; }
+    .chart-bar i { display: block; width: 100%; max-width: 20px; border-radius: 4px 4px 0 0; background: var(--primary); }
+    .chart-bar:hover, .chart-bar.active { background: var(--primary-soft); }
+    .chart-days { grid-column: 2; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); text-align: center; padding-top: 5px; }
+    .stat-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .stat-table td, .stat-table th { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: start; font-weight: 400; }
     .menu-item { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; font-weight: 700; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
     .card { padding: 21px; margin-bottom: 15px; }
@@ -194,7 +204,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -254,7 +264,7 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
@@ -337,7 +347,7 @@
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", state.user.id),
         supabase.from("flashcards").select("id,subject_id,term,lesson_id,front,back,known,box,due_on,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }),
         supabase.from("tasks").select("id,title,subject_id,due_date,done_at,created_at").eq("user_id", state.user.id).order("created_at", { ascending: true }),
-        supabase.from("study_sessions").select("id,subject_id,minutes,ended_at").eq("user_id", state.user.id).gte("ended_at", studyWeekStart().toISOString()),
+        supabase.from("study_sessions").select("id,subject_id,minutes,ended_at").eq("user_id", state.user.id).gte("ended_at", new Date(Date.now() - 120 * 864e5).toISOString()).order("ended_at", { ascending: false }),
         supabase.from("quiz_attempts").select("id,subject,total,score,points,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }).limit(200),
         supabase.from("notes").select("id,subject_id,title,body,pinned,updated_at").eq("user_id", state.user.id).order("updated_at", { ascending: false })
       ]);
@@ -491,7 +501,7 @@
     readCodeFromLink();
     addEventListener("hashchange", () => { readCodeFromLink(); if (!state.user) authView(); });
 
-    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة", CALENDAR = "التقويم", NOTES = "الملاحظات";
+    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة", CALENDAR = "التقويم", NOTES = "الملاحظات", STATS = "الإحصائيات";
     const NAV = [
       ["الرئيسية", "الرئيسية", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
       ["المواد", "المواد", "M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"],
@@ -505,6 +515,7 @@
       if (tab === "المواد") { state.subjectId = null; state.managing = false; state.addingTo = null; }
       if (tab === "اختبار سريع") state.history = null;
       if (tab === NOTES) state.noteId = null;
+      if (tab === STATS) { state.statsDay = null; void loadSubjectStats(); }
       if (tab === FLASH) { state.flash = null; state.study = null; }
       state.tab = tab;
       render();
@@ -530,7 +541,7 @@
     }
 
     function moreView() {
-      const pages = [CALENDAR, TASKS, NOTES, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
+      const pages = [STATS, CALENDAR, TASKS, NOTES, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
       return `<div class="page-head"><h2>المزيد</h2></div><section class="card">
         ${pages.map(page => `<button class="item row menu-item" data-tab="${page}">${page}<span class="muted" aria-hidden="true">‹</span></button>`).join("")}
         <button class="item row menu-item" id="logoutBtn" style="color:var(--red)">خروج</button></section>`;
@@ -1373,11 +1384,14 @@
       if (rest || !hours) parts.push(rest ? countLabel(rest, "دقيقة", "دقيقتان", "دقائق", "دقيقة") : "0 دقيقة");
       return parts.join(" و");
     }
+    function allSessions() {
+      const known = new Set(state.sessions.map(session => session.id));
+      return [...state.sessions, ...pendingSessions.filter(item => !known.has(item.id))];
+    }
     function studiedMinutes() {
       const week = studyWeekStart(), today = localDay(), bySubject = {};
       const result = { today: 0, week: 0, bySubject };
-      const known = new Set(state.sessions.map(session => session.id));
-      for (const session of [...state.sessions, ...pendingSessions.filter(item => !known.has(item.id))]) {
+      for (const session of allSessions()) {
         const date = new Date(session.ended_at);
         if (date < week) continue;
         result.week += session.minutes;
@@ -1504,6 +1518,73 @@
         void sendSessions();
       });
       on("skipRest", () => { state.timer = null; save(); });
+    }
+
+    // ===== الإحصائيات =====
+    const ENOUGH_ANSWERS = 5;
+    async function loadSubjectStats() {
+      try {
+        const { data, error } = await supabase.rpc("subject_stats");
+        if (error) throw error;
+        state.subjectStats = data;
+      } catch (error) {
+        state.subjectStats ??= [];
+        showError(error);
+      }
+      if (state.user && state.tab === STATS) render();
+    }
+    function dailyMinutes() {
+      const minutes = {};
+      for (const session of allSessions()) {
+        const day = localDay(new Date(session.ended_at));
+        minutes[day] = (minutes[day] || 0) + session.minutes;
+      }
+      return minutes;
+    }
+    // اليوم لا يقطع السلسلة قبل أن ينتهي.
+    function studyStreak(minutes) {
+      let streak = 0, back = minutes[localDay()] ? 0 : 1;
+      while (minutes[dayAfter(-back)]) { streak++; back++; }
+      return streak;
+    }
+    function statsView() {
+      const minutes = dailyMinutes(), days = Array.from({ length: 14 }, (_, index) => dayAfter(index - 13));
+      const total = days.reduce((sum, day) => sum + (minutes[day] || 0), 0), streak = studyStreak(minutes);
+      const tile = (label, value) => `<div class="stat">${label}<strong>${value}</strong></div>`;
+      return `<div class="page-head"><h2>إحصائياتي</h2><p class="muted small" style="margin:4px 0 0">خاصة بك ولا يراها بقية الأعضاء.</p></div>
+        <section class="card"><div class="stats" style="grid-template-columns:1fr 1fr;margin-top:0">
+          ${tile("أيام مذاكرة متتالية", streak)}${tile("اختبارات أنهيتها", state.attempts.length)}
+          ${tile("بطاقات حفظتها", `${state.cards.filter(card => card.known).length} من ${state.cards.length}`)}${tile("مهام أنجزتها", `${state.tasks.filter(task => task.done_at).length} من ${state.tasks.length}`)}</div></section>
+        ${studyChart(days, minutes, total)}${subjectsReport()}`;
+    }
+    function studyChart(days, minutes, total) {
+      const most = Math.max(...days.map(day => minutes[day] || 0));
+      const top = [30, 60, 120, 240, 360, 480, 720].find(value => value >= most) || 1440;
+      const scale = value => value < 60 ? `${value} د` : `${value / 60} س`;
+      const selected = state.statsDay, date = day => new Date(`${day}T12:00:00`);
+      const name = day => `${dueLabel(day)}: ${durationLabel(minutes[day] || 0)}`;
+      return `<section class="card"><h3 style="margin-bottom:2px">وقت المذاكرة في آخر 14 يومًا</h3>
+        <p class="muted small" style="margin-top:0">${total ? `المجموع ${durationLabel(total)}` : "لم تُسجّل جلسات بعد. استخدم مؤقت المذاكرة وسيظهر وقتك هنا."}</p>
+        ${total ? `<p id="statsDay" aria-live="polite" style="margin-bottom:0">${selected ? esc(name(selected)) : `<span class="muted small">اضغط أي يوم لترى وقته.</span>`}</p>
+        <div class="chart"><div class="chart-scale" aria-hidden="true"><span style="top:0">${scale(top)}</span><span style="top:50%">${scale(top / 2)}</span><span style="top:100%">0</span></div>
+          <div class="chart-plot">${days.map(day => `<button class="chart-bar ${day === selected ? "active" : ""}" data-stats-day="${day}" title="${esc(name(day))}" aria-label="${esc(name(day))}"><i style="height:${minutes[day] ? Math.max(2, minutes[day] / top * 100) : 0}%"></i></button>`).join("")}</div>
+          <div class="chart-days" aria-hidden="true">${days.map(day => `<span>${date(day).getDate()}</span>`).join("")}</div></div>
+        <details style="margin-top:14px"><summary class="small">عرض كجدول</summary><table class="stat-table"><tbody>${[...days].reverse().filter(day => minutes[day]).map(day => `<tr><th scope="row">${esc(dueLabel(day))}</th><td>${durationLabel(minutes[day])}</td></tr>`).join("")}</tbody></table></details>` : `<button class="btn secondary" data-tab="${TIMER}">افتح المؤقت</button>`}</section>`;
+    }
+    function subjectsReport() {
+      if (!state.subjectStats) return `<section class="card"><h3>مستواي في المواد</h3><div class="empty">جارٍ التحميل…</div></section>`;
+      const subjects = state.subjectStats.map(row => ({ ...row, rate: Math.round(row.correct / row.answered * 100) }));
+      const ranked = subjects.filter(row => row.answered >= ENOUGH_ANSWERS).sort((a, b) => a.rate - b.rate || b.answered - a.answered);
+      const few = subjects.filter(row => row.answered < ENOUGH_ANSWERS);
+      const weakest = ranked[0];
+      return `<section class="card"><h3 style="margin-bottom:2px">مستواي في المواد</h3><p class="muted small" style="margin-top:0">نسبة إجاباتك الصحيحة في اختبارات آخر 90 يومًا.</p>
+        ${!weakest ? "" : weakest.rate < 80 ? `<div class="notice"><strong>ركّز على ${esc(weakest.subject)}</strong><br>هي الأقل عندك: ${weakest.rate}% من ${questionsLabel(weakest.answered)}.</div>` : `<div class="notice success"><strong>أداؤك جيد في كل المواد</strong><br>أقل نسبة عندك ${weakest.rate}%.</div>`}
+        ${ranked.map(row => `<div class="item"><div class="row"><span>${esc(row.subject)}</span><strong>${row.rate}%</strong></div>${progressBar({ done: row.correct, total: row.answered })}<span class="muted small">${row.correct} صحيحة من ${row.answered}</span></div>`).join("")}
+        ${few.length ? `<p class="muted small">تحتاج ${ENOUGH_ANSWERS} إجابات على الأقل للحكم على: ${few.map(row => esc(row.subject)).join("، ")}.</p>` : ""}
+        ${subjects.length ? "" : `<div class="empty">أنهِ اختبارًا وسيظهر مستواك هنا.</div>`}</section>`;
+    }
+    function bindStats() {
+      document.querySelectorAll("[data-stats-day]").forEach(button => button.onclick = () => { state.statsDay = button.dataset.statsDay; render(); });
     }
 
     function quizView() {
@@ -1649,8 +1730,7 @@
           <select class="settings-control" id="fontSizeSetting">
             ${[[14,"صغير"],[16,"متوسط"],[18,"كبير"],[20,"كبير جدًا"]].map(([value,label]) => `<option value="${value}" ${state.settings.fontSize === value ? "selected" : ""}>${label}</option>`).join("")}
           </select></label>
-        <label class="settings-row"><div><strong>عدد أسئلة الاختبار</strong><div class="muted small">ثابت على ١٠ للحفاظ على توافق النقاط مع قاعدة البيانات الحالية.</div></div>
-          <select class="settings-control" disabled aria-label="عدد أسئلة الاختبار"><option selected>١٠ أسئلة</option></select></label>
+        <label class="settings-row"><div><strong>عدد أسئلة الاختبار</strong><div class="muted small">تختاره عند بدء كل اختبار.</div></div></label>
         <label class="settings-row"><div><strong>مؤقت الاختبار</strong><div class="muted small">يُطبّق على الاختبارات الجديدة؛ غير المجاب يُحسب خطأ عند الانتهاء.</div></div>
           <select class="settings-control" id="timerSetting">
             ${[[0,"بدون مؤقت"],[5,"٥ دقائق"],[10,"١٠ دقائق"],[15,"١٥ دقيقة"],[20,"٢٠ دقيقة"]].map(([value,label]) => `<option value="${value}" ${state.settings.timerMinutes === value ? "selected" : ""}>${label}</option>`).join("")}
@@ -1673,6 +1753,7 @@
       if (state.tab === "الرئيسية") content = homeView();
       if (state.tab === "المواد") content = subjectsView();
       if (state.tab === TASKS) content = tasksView();
+      if (state.tab === STATS) content = statsView();
       if (state.tab === CALENDAR) content = calendarView();
       if (state.tab === NOTES) content = state.noteId ? noteFormView() : notesView();
       if (state.tab === TIMER) content = timerView();
@@ -1775,6 +1856,7 @@
       bindTimer();
       bindCalendar();
       bindNotes();
+      bindStats();
       on("openHistory", () => { state.history = {}; render(); scrollTo(0, 0); });
       document.querySelectorAll("[data-attempt]").forEach(button => button.onclick = () => void openAttempt(button.dataset.attempt));
       document.querySelectorAll("[data-history-all]").forEach(button => button.onclick = () => { state.history.all = Boolean(button.dataset.historyAll); render(); });
@@ -1936,6 +2018,7 @@
       loadTimer();
       await loadAndRender();
       tickTimer();
+      if (state.tab === STATS) void loadSubjectStats();
       await sendSessions();
     }
 
@@ -1945,7 +2028,7 @@
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
