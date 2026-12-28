@@ -146,6 +146,15 @@
     .week-bars .today i { background: linear-gradient(var(--from), var(--to)); box-shadow: 0 0 16px color-mix(in srgb, var(--primary) var(--glow), transparent); }
     .note-body { min-height: 45vh; line-height: 1.9; }
     .note.pinned { border-color: color-mix(in srgb, var(--primary) 60%, var(--line)); }
+    .plan-days { gap: 2px; padding: 4px; }
+    .plan-pick { gap: 2px; padding: 4px; }
+    .plan-days button, .plan-pick button { min-width: 0; padding: 8px 0; font-size: min(.7rem, 2.9vw); }
+    .plan-days i { display: block; width: 5px; height: 5px; margin: 5px auto 0; border-radius: 50%; }
+    .plan-days i.on { background: currentColor; }
+    .plan-day { display: none; } .plan-day.active { display: block; }
+    .slot { --c: var(--primary); display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 11px 13px; border: 1px solid var(--line); border-inline-start: 4px solid var(--c); border-radius: 16px; background: linear-gradient(270deg, color-mix(in srgb, var(--c) 15%, var(--card)), var(--card)); }
+    .slot-main { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: start; line-height: 1.8; overflow-wrap: anywhere; }
+    .slot-main strong { display: block; }
     .split-list, .related { display: none; }
     .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; margin-top: 10px; font-size: .68rem; color: var(--muted); }
     .chart-scale { position: relative; width: 4.2em; }
@@ -246,12 +255,21 @@
       .topbar .welcome { font-size: 1rem; }
       .home-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
       .home-grid > .card { grid-column: span 2; }
-      .home-grid > .card:nth-child(n+4) { grid-column: span 3; }
       .split { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 15px; align-items: start; }
       .split-list { display: block; max-height: calc(100dvh - 150px); overflow-y: auto; }
       .split-list .card { padding: 14px 16px; margin-bottom: 10px; }
       .split-list .card.open { border-color: var(--primary); background: var(--primary-soft); }
       #status { inset-inline: 250px 24px; bottom: 24px; }
+    }
+    @media (min-width: 1240px) {
+      .plan-days { display: none; }
+      .plan-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
+      .plan-day, .plan-day.active { display: block; margin: 0; padding: 13px 9px; min-height: 230px; }
+      .plan-day.today { border-color: var(--primary); }
+      .plan-day h3 { text-align: center; font-size: .95rem; } .plan-day .empty { font-size: .8rem; }
+      .plan-day .slot { flex-direction: column; align-items: stretch; padding: 10px; font-size: .88rem; }
+      .plan-day .slot .small { font-size: .72rem; }
+      .plan-form { max-width: 620px; }
     }
     @media (min-width: 1240px) { .split.linked { grid-template-columns: 280px minmax(0, 1fr) 230px; } .linked .related { display: block; } }
   </style>
@@ -291,7 +309,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -316,7 +334,7 @@
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, editingQuestion: state.editingQuestion,
+          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, slotForm: state.slotForm, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
@@ -340,6 +358,7 @@
         state.flash = saved.flash || null;
         state.study = saved.study || null;
         state.noteId = saved.noteId || null;
+        state.slotForm = saved.slotForm || null;
         state.editingQuestion = saved.editingQuestion || null;
         if (saved.quiz?.submitting) {
           // لا نعرف هل وصلت النتيجة، فلا نعيد إرسالها حتى لا تُحسب النقاط مرتين.
@@ -351,7 +370,7 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.slots = []; state.slotForm = null; state.planDay = null;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
@@ -422,7 +441,7 @@
       return true;
     }
     async function refreshData() {
-      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes] = await Promise.all([
+      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("exams").select("*").order("exam_at", { ascending: true }),
         supabase.from("weekly_scores").select("*").eq("week_start", weekStart()).order("points", { ascending: false }),
@@ -436,9 +455,10 @@
         supabase.from("tasks").select("id,title,subject_id,due_date,done_at,created_at").eq("user_id", state.user.id).order("created_at", { ascending: true }),
         supabase.from("study_sessions").select("id,subject_id,minutes,ended_at").eq("user_id", state.user.id).gte("ended_at", new Date(Date.now() - 120 * 864e5).toISOString()).order("ended_at", { ascending: false }),
         supabase.from("quiz_attempts").select("id,subject,total,score,points,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }).limit(200),
-        supabase.from("notes").select("id,subject_id,title,body,pinned,updated_at").eq("user_id", state.user.id).order("updated_at", { ascending: false })
+        supabase.from("notes").select("id,subject_id,title,body,pinned,updated_at").eq("user_id", state.user.id).order("updated_at", { ascending: false }),
+        supabase.from("schedule_slots").select("id,subject_id,weekday,starts_at,minutes").eq("user_id", state.user.id)
       ]);
-      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes]) {
+      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots]) {
         if (result.error) throw result.error;
       }
       state.questions = questions.data;
@@ -455,6 +475,8 @@
       state.sessions = sessions.data;
       state.attempts = attempts.data;
       state.notes = notes.data;
+      state.slots = slots.data.sort((a, b) => a.weekday - b.weekday || a.starts_at.localeCompare(b.starts_at));
+      if (state.slotForm && state.slotForm !== "new" && !state.slots.some(slot => slot.id === state.slotForm)) state.slotForm = null;
       if (state.noteId && state.noteId !== "new" && !state.notes.some(note => note.id === state.noteId)) state.noteId = null;
       if (state.noteSubject && !state.subjects.some(subject => subject.id === state.noteSubject)) state.noteSubject = "";
       if (state.flash && !state.subjects.some(subject => subject.id === state.flash.subjectId)) { state.flash = null; state.study = null; }
@@ -588,16 +610,17 @@
     readCodeFromLink();
     addEventListener("hashchange", () => { readCodeFromLink(); if (!state.user) authView(); });
 
-    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة", CALENDAR = "التقويم", NOTES = "الملاحظات", STATS = "الإحصائيات";
+    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة", CALENDAR = "التقويم", NOTES = "الملاحظات", STATS = "الإحصائيات", PLAN = "جدولي", BANK = "بنك الأسئلة";
     const NAV = [
       ["الرئيسية", "الرئيسية", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
       ["المواد", "المواد", "M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"],
-      ["بنك الأسئلة", "الأسئلة", "M5 4h14v16H5zM9 9h6M9 13h6"],
+      [PLAN, PLAN, "M4 5h16v15H4zM4 10h16M10 10v10M15 10v10M8 3v4M16 3v4"],
       ["اختبار سريع", "اختبارات", "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z"],
       ["المزيد", "المزيد", "M5 7h14M5 12h14M5 17h14"]
     ];
     const ICONS = {
       ...Object.fromEntries(NAV.map(([tab, , path]) => [tab, path])),
+      [BANK]: "M5 4h14v16H5zM9 9h6M9 13h6",
       [FLASH]: "M8 4h11v13H8zM5 8v12h11", [TASKS]: "M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5",
       [TIMER]: "M12 21a8 8 0 100-16 8 8 0 000 16zM12 9v4l2.500 2M9 2h6", [CALENDAR]: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
       [NOTES]: "M6 3h9l4 4v14H6zM9 11h7M9 15h5", [STATS]: "M5 20v-9M12 20V4M19 20v-6",
@@ -617,7 +640,7 @@
     const subjectPill = (name, extra = "") => `<span class="pill" style="--c:${subjectColor(name)}">${esc(name)}${extra}</span>`;
     const statTile = (label, value, name, color, long) => `<div class="stat" style="--c:${color}">${hexIcon(name, color)}${label}<strong class="${long ? "long" : ""}">${value}</strong></div>`;
     // القائمة الجانبية للكمبيوتر والآيباد، ويظهر بدلها الشريط السفلي في الجوال.
-    const SIDE = [["القائمة", [...NAV.slice(0, 4).map(([tab]) => tab), FLASH]], ["أدواتي", [CALENDAR, TASKS, NOTES, TIMER, STATS, "المزيد"]]];
+    const SIDE = [["القائمة", ["الرئيسية", "المواد", PLAN, BANK, "اختبار سريع", FLASH]], ["أدواتي", [CALENDAR, TASKS, NOTES, TIMER, STATS, "المزيد"]]];
     function sideView() {
       const pages = SIDE.flatMap(([, tabs]) => tabs), active = pages.includes(state.tab) ? state.tab : "المزيد";
       return `<nav class="side" aria-label="القائمة الجانبية"><div class="brand"><img class="brand-icon" src="icons/logo.svg" alt=""><h1>Hive</h1></div>${SIDE.map(([title, tabs]) => `<span>${title}</span>${tabs.map(tab =>
@@ -629,6 +652,7 @@
       if (tab === "المواد") { state.subjectId = null; state.managing = false; state.addingTo = null; }
       if (tab === "اختبار سريع") state.history = null;
       if (tab === NOTES) state.noteId = null;
+      if (tab === PLAN) { state.slotForm = null; state.planDay = null; }
       if (tab === STATS) { state.statsDay = null; void loadSubjectStats(); }
       if (tab === FLASH) { state.flash = null; state.study = null; }
       state.tab = tab;
@@ -656,7 +680,7 @@
     }
 
     function moreView() {
-      const pages = [STATS, CALENDAR, TASKS, NOTES, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
+      const pages = [BANK, STATS, CALENDAR, TASKS, NOTES, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
       return `<div class="page-head"><h2>المزيد</h2></div><section class="card">
         ${pages.map(page => `<button class="item row menu-item" data-tab="${page}">${hexIcon(page)}<span>${page}</span><span class="muted" aria-hidden="true">‹</span></button>`).join("")}
         <button class="item row menu-item late" id="logoutBtn" style="padding-block:18px">خروج</button></section>`;
@@ -879,16 +903,19 @@
     function homeView() {
       const upcoming = state.exams.find(exam => new Date(exam.exam_at) > new Date());
       const hour = new Date().getHours(), due = dueCards().length, today = todayTasks(), minutes = dailyMinutes(), studied = studiedMinutes();
-      const waiting = [due && `${cardsLabel(due)} للمراجعة`, today.length && countLabel(today.length, "مهمة واحدة", "مهمتان", "مهام", "مهمة")].filter(Boolean);
+      const slots = todaySlots(), next = slots.find(slot => !slot.done), left = slots.filter(slot => !slot.done).length;
+      const waiting = [left && countLabel(left, "جلسة في جدولك", "جلستان في جدولك", "جلسات في جدولك", "جلسة في جدولك"), due && `${cardsLabel(due)} للمراجعة`, today.length && countLabel(today.length, "مهمة واحدة", "مهمتان", "مهام", "مهمة")].filter(Boolean);
       return `<section class="card hero welcome-hero"><div><h2 class="welcome">${hour >= 4 && hour < 12 ? "صباح الخير" : "مساء الخير"}، <em>${esc(displayName(state.profile, state.user.email))}</em></h2>
-          <p class="muted">${waiting.length ? `عندك اليوم: ${waiting.join(" و")}.` : "لا شيء ينتظرك اليوم. ابدأ جلسة مذاكرة جديدة."}</p>
-          <div class="actions">${due ? `<button class="btn" data-daily>ابدأ المراجعة</button>` : `<button class="btn" data-tab="${TIMER}">ابدأ المذاكرة</button>`}<button class="btn ghost" data-tab="${CALENDAR}">خطة اليوم</button></div></div>
+          <p class="muted">${waiting.length ? `عندك اليوم: ${waiting.join("، و")}.` : "لا شيء ينتظرك اليوم. ابدأ جلسة مذاكرة جديدة."}</p>
+          <div class="actions">${due ? `<button class="btn" data-daily>ابدأ المراجعة</button>` : next ? `<button class="btn" data-start-slot="${next.id}">ابدأ المذاكرة</button>` : `<button class="btn" data-tab="${TIMER}">ابدأ المذاكرة</button>`}<button class="btn ghost" data-tab="${CALENDAR}">خطة اليوم</button></div></div>
           <img src="icons/hero.svg" alt="" width="270" height="194"></section>
         <div class="stats four">${statTile("أيام مذاكرة متتالية", studyStreak(minutes), "streak", "#ff9a4d")}
           ${statTile("مذاكرتي هذا الأسبوع", durationLabel(studied.week), TIMER, "#9a7bff", true)}
           ${statTile("نقاطي هذا الأسبوع", state.scores.find(row => row.user_id === state.user.id)?.points || 0, "النقاط الأسبوعية", "#ffb938")}
           ${statTile("أسئلتي للمراجعة", state.reviews.length, "أراجعها", "#35d0ac")}</div>
-        <div class="grid home-grid"><section class="card ${upcoming ? "exam-card" : ""}"><h3>أقرب اختبار</h3>
+        <div class="grid home-grid"><section class="card"><div class="row"><h3 style="margin:0">جدول اليوم</h3>${state.slots.length ? `<button class="link small" data-tab="${PLAN}">كل الأسبوع</button>` : ""}</div>
+          ${slots.map(slotRow).join("") || (state.slots.length ? `<p class="muted small">لا جلسات في جدولك اليوم.</p>` : `<p class="muted small">رتّب جلسات مذاكرتك على أيام الأسبوع.</p><button class="btn secondary" data-tab="${PLAN}">جهّز جدولك</button>`)}
+        </section><section class="card ${upcoming ? "exam-card" : ""}"><h3>أقرب اختبار</h3>
           ${upcoming ? `<span>${esc(upcoming.subject)} — ${esc(upcoming.title)}</span><div class="tiles" role="img" aria-label="${esc(countdown(upcoming.exam_at))}" data-until="${esc(upcoming.exam_at)}">${countdownTiles(upcoming.exam_at)}</div><span class="muted small">${esc(formatDate(upcoming.exam_at))}</span>`
             : `<p class="muted small">لا توجد مواعيد قادمة.</p><button class="btn secondary" data-tab="مواعيد الاختبارات">أضف موعدًا</button>`}
         </section><section class="card"><div class="row"><h3 style="margin:0">أيام هذا الأسبوع</h3><button class="link small" data-tab="${STATS}">التفاصيل</button></div>
@@ -1334,6 +1361,123 @@
       });
     }
 
+    // ===== جدولي: جلسات تتكرر كل أسبوع =====
+    const WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    const slotsOf = weekday => state.slots.filter(slot => slot.weekday === weekday);
+    const slotStart = slot => Number(slot.starts_at.slice(0, 2)) * 60 + Number(slot.starts_at.slice(3, 5));
+    const clockLabel = minutes => new Date(2000, 0, 1, 0, minutes).toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit" }).replace(" ", "\u00a0");
+    // ما أُنجز من جلسات اليوم يُحسب من وقت المذاكرة المسجّل للمادة نفسها، بالترتيب.
+    function todaySlots() {
+      const today = localDay(), studied = {};
+      allSessions().filter(session => localDay(new Date(session.ended_at)) === today)
+        .forEach(session => { studied[session.subject_id || ""] = (studied[session.subject_id || ""] || 0) + session.minutes; });
+      return slotsOf(new Date().getDay()).map(slot => {
+        const got = Math.min(slot.minutes, studied[slot.subject_id || ""] || 0);
+        studied[slot.subject_id || ""] -= got;
+        return { ...slot, today: true, got, done: got === slot.minutes };
+      });
+    }
+    function slotRow(slot) {
+      const start = slotStart(slot);
+      const detail = slot.done ? `✓ تمّت · ${durationLabel(slot.minutes)}` : slot.got ? `ذاكرت ${slot.got} من ${slot.minutes} دقيقة` : durationLabel(slot.minutes);
+      return `<div class="slot" style="--c:${subjectColor(slot.subject_id)}"><button class="slot-main" data-edit-slot="${slot.id}" aria-label="تعديل الجلسة: ${esc(subjectName(slot.subject_id) || "مذاكرة عامة")}، ${clockLabel(start)}"><strong>${esc(subjectName(slot.subject_id) || "مذاكرة عامة")}</strong>
+          <span class="small">${clockLabel(start)} – ${clockLabel(start + slot.minutes)}</span><br><span class="muted small">${detail}</span></button>
+        ${slot.today && !slot.done ? `<button class="btn small" data-start-slot="${slot.id}">${slot.got ? "أكمل" : "ابدأ"}</button>` : ""}</div>`;
+    }
+    function planView() {
+      const today = new Date().getDay(), selected = state.planDay ?? today, total = state.slots.reduce((sum, slot) => sum + slot.minutes, 0);
+      return `<div class="page-head row"><div><h2>جدولي</h2><p class="muted small" style="margin:4px 0 0">${total ? `${countLabel(state.slots.length, "جلسة واحدة", "جلستان", "جلسات", "جلسة")} في الأسبوع · ${durationLabel(total)}` : "خاص بك ويتكرر كل أسبوع."}</p></div>${state.slotForm ? "" : `<button class="add-btn" id="newSlot" aria-label="جلسة جديدة">+</button>`}</div>
+        ${state.slotForm ? slotFormView(selected) : ""}
+        <div class="segment plan-days">${WEEKDAYS.map((name, day) => `<button data-plan-day="${day}" class="${day === selected ? "active" : ""}" aria-pressed="${day === selected}" aria-label="${name}${slotsOf(day).length ? "، فيه جلسات" : ""}">${name.replace("ال", "")}<i class="${slotsOf(day).length ? "on" : ""}"></i></button>`).join("")}</div>
+        <div class="plan-week">${WEEKDAYS.map((name, day) => `<section class="card plan-day ${day === selected ? "active" : ""} ${day === today ? "today" : ""}"><h3>${name}${day === today ? ` <span class="pill">اليوم</span>` : ""}</h3>
+          ${(day === today ? todaySlots() : slotsOf(day)).map(slotRow).join("") || `<div class="empty">لا جلسات</div>`}</section>`).join("")}</div>
+        ${state.slots.length ? `<p class="muted small page-head" style="margin-top:14px">اضغط الجلسة لتعديلها. تُعدّ الجلسة تامّة عندما يصل وقت مذاكرتك للمادة اليوم إلى مدتها.</p>` : ""}`;
+    }
+    function slotFormView(day) {
+      const slot = state.slots.find(item => item.id === state.slotForm), minutes = slot?.minutes || 45;
+      const lengths = [...new Set([15, 25, 30, 45, 60, 90, 120, minutes])].sort((a, b) => a - b);
+      return `<section class="card plan-form"><h2>${slot ? "تعديل الجلسة" : "جلسة جديدة"}</h2><form id="slotForm">
+          <label class="field">المادة<select name="subject_id"><option value="">مذاكرة عامة</option>${state.subjects.map(subject => `<option value="${subject.id}" ${slot?.subject_id === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("")}</select></label>
+          <div class="field">${slot ? "اليوم" : "الأيام (تقدر تختار أكثر من يوم)"}<input type="hidden" name="days" value="${slot ? slot.weekday : day}"><div class="segment plan-pick" style="margin:0">${WEEKDAYS.map((name, index) => `<button type="button" data-pick-day="${index}" aria-label="${name}">${name.replace("ال", "")}</button>`).join("")}</div></div>
+          <div class="grid"><label class="field">وقت البداية<input name="starts_at" type="time" required value="${slot ? slot.starts_at.slice(0, 5) : "17:00"}"></label>
+          <label class="field">المدة<select name="minutes">${lengths.map(value => `<option value="${value}" ${value === minutes ? "selected" : ""}>${durationLabel(value)}</option>`).join("")}</select></label></div>
+          <div class="actions"><button class="btn" type="submit">${slot ? "حفظ التعديل" : "إضافة"}</button><button class="btn ghost" type="button" id="cancelSlot">إلغاء</button>${slot ? `<button class="btn danger" type="button" id="deleteSlot">حذف</button>` : ""}</div></form></section>`;
+    }
+    // الأسبوع دائرة من الدقائق، فتُكتشف أيضًا الجلسة التي تمتد بعد منتصف الليل.
+    function clashingSlot(days, startsAt, minutes, exceptId) {
+      const week = 7 * 1440, at = day => day * 1440 + slotStart({ starts_at: startsAt });
+      return state.slots.find(slot => slot.id !== exceptId && days.some(day => {
+        const gap = (slot.weekday * 1440 + slotStart(slot) - at(day) + week) % week;
+        return gap < minutes || week - gap < slot.minutes;
+      }));
+    }
+    function startSlot(id) {
+      advanceTimer();
+      if (state.timer) { openTab(TIMER); return notify("المؤقت يعمل الآن. أنهِ جلستك الحالية أولًا."); }
+      const slot = todaySlots().find(item => item.id === id);
+      if (!slot || slot.done) return render();
+      allowSound();
+      startFocus({ subject: slot.subject_id || "", focus: slot.minutes - slot.got });
+      openTab(TIMER);
+    }
+    function bindPlan() {
+      const openForm = id => { state.tab = PLAN; state.slotForm = id; render(); scrollTo(0, 0); };
+      document.querySelectorAll("[data-start-slot]").forEach(button => button.onclick = () => startSlot(button.dataset.startSlot));
+      document.querySelectorAll("[data-edit-slot]").forEach(button => button.onclick = () => {
+        state.planDay = state.slots.find(slot => slot.id === button.dataset.editSlot).weekday;
+        openForm(button.dataset.editSlot);
+      });
+      document.querySelectorAll("[data-plan-day]").forEach(button => button.onclick = () => { state.planDay = Number(button.dataset.planDay); render(); });
+      on("newSlot", () => openForm("new"));
+      const form = document.getElementById("slotForm"), id = state.slotForm, draftKey = `slot-${id}`;
+      if (!form) return;
+      bindDraft(form, draftKey);
+      const field = form.elements.days, days = () => field.value.split(",").filter(Boolean).map(Number);
+      const paint = () => form.querySelectorAll("[data-pick-day]").forEach(button => {
+        const active = days().includes(Number(button.dataset.pickDay));
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      paint();
+      form.querySelectorAll("[data-pick-day]").forEach(button => button.onclick = () => {
+        const day = Number(button.dataset.pickDay), picked = days();
+        field.value = id !== "new" ? day : picked.includes(day) ? picked.filter(item => item !== day) : [...picked, day].sort();
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        paint();
+      });
+      const close = () => { delete state.drafts[draftKey]; saveDrafts(); state.slotForm = null; };
+      on("cancelSlot", () => { close(); render(); });
+      on("deleteSlot", async () => {
+        if (!confirm("هل تريد حذف هذه الجلسة من جدولك؟")) return;
+        try {
+          const { data, error } = await supabase.from("schedule_slots").delete().eq("id", id).select("id");
+          if (error) throw error;
+          if (!data.length) throw new Error("لم تُحذف الجلسة. حدّث الصفحة وحاول مرة أخرى.");
+          close();
+          await loadAndRender();
+          notify("حُذفت الجلسة.");
+        } catch (error) { showError(error); }
+      });
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const picked = days(), row = { subject_id: form.elements.subject_id.value || null, starts_at: form.elements.starts_at.value, minutes: Number(form.elements.minutes.value) };
+        if (!picked.length) return notify("اختر يومًا واحدًا على الأقل.", "error");
+        const clash = clashingSlot(picked, row.starts_at, row.minutes, id);
+        if (clash && !confirm(`هذا الوقت يتداخل مع ${subjectName(clash.subject_id) || "مذاكرة عامة"} يوم ${WEEKDAYS[clash.weekday]} الساعة ${clockLabel(slotStart(clash))}. هل تريد الحفظ؟`)) return;
+        void submitOnce(form, async () => {
+          const { data, error } = id === "new"
+            ? await supabase.from("schedule_slots").insert(picked.map(weekday => ({ ...row, weekday }))).select("id")
+            : await supabase.from("schedule_slots").update({ ...row, weekday: picked[0] }).eq("id", id).select("id");
+          if (error) throw error;
+          if (!data.length) throw new Error("لم تُحفظ الجلسة. حدّث الصفحة وحاول مرة أخرى.");
+          close();
+          state.planDay = picked[0];
+          await loadAndRender();
+          notify(id !== "new" ? "حُفظت الجلسة." : picked.length > 1 ? "أُضيفت الجلسات." : "أُضيفت الجلسة.");
+        });
+      });
+    }
+
     // ===== التقويم: يجمع مواعيد الاختبارات والمهام =====
     const asDate = day => new Date(`${day}T12:00:00`);
     function calendarView() {
@@ -1354,10 +1498,13 @@
     function dayView(day) {
       const exams = state.exams.filter(exam => localDay(new Date(exam.exam_at)) === day);
       const tasks = state.tasks.filter(task => task.due_date === day).sort((a, b) => Boolean(a.done_at) - Boolean(b.done_at));
+      // الجدول أسبوعي ومتكرر، فلا يُعرض على أيام مضت.
+      const slots = day === localDay() ? todaySlots() : day > localDay() ? slotsOf(asDate(day).getDay()) : [];
       return `<section class="card"><h3 style="margin-bottom:2px">${esc(dueLabel(day))}</h3><p class="muted small" style="margin-top:0">${esc(asDate(day).toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }))}</p>
           ${exams.map(exam => `<div class="item row"><span><span class="pill">اختبار</span> <strong>${esc(exam.title)}</strong><br><span class="muted small">${esc(exam.subject)}</span></span><span class="muted small">${esc(new Date(exam.exam_at).toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit" }))}</span></div>`).join("")}
+          ${slots.map(slotRow).join("")}
           ${tasks.map(taskRow).join("")}
-          ${exams.length || tasks.length ? "" : `<p class="muted">لا شيء في هذا اليوم.</p>`}
+          ${exams.length || tasks.length || slots.length ? "" : `<p class="muted">لا شيء في هذا اليوم.</p>`}
           <form id="dayTaskForm" style="margin-top:14px"><label class="field">مهمة لهذا اليوم<input name="title" required maxlength="200"></label>
             <div class="actions"><button class="btn" type="submit">إضافة المهمة</button><button class="btn ghost" type="button" id="addDayExam">+ موعد اختبار</button></div></form></section>`;
     }
@@ -1560,8 +1707,8 @@
       if (minutes < 1) return;
       pendingSessions.push({ id: state.timer.id, subject_id: state.timer.subjectId || null, minutes, ended_at: new Date(endedAt).toISOString() });
     }
-    function startFocus() {
-      const { subject, focus, rest } = state.timerSetup;
+    function startFocus(plan) {
+      const { subject, focus, rest } = { ...state.timerSetup, ...plan };
       state.timer = { id: crypto.randomUUID(), phase: "focus", subjectId: subject, focus, rest, endsAt: Date.now() + focus * 60000, paused: null };
       saveTimer();
     }
@@ -1577,6 +1724,10 @@
           tone.start(audio.currentTime + delay); tone.stop(audio.currentTime + delay + .22);
         });
       } catch (error) { console.warn(error); }
+    }
+    // المتصفح لا يسمح بالصوت إلا إذا بدأ من ضغطة المستخدم.
+    function allowSound() {
+      try { alertPhase.audio ??= new AudioContext(); void alertPhase.audio.resume(); } catch (error) { console.warn(error); }
     }
     // ينقل المؤقت من المذاكرة إلى الراحة ثم يوقفه، حتى لو فاتت المرحلتان والصفحة مغلقة.
     function advanceTimer() {
@@ -1634,8 +1785,7 @@
       document.querySelectorAll("[data-focus]").forEach(button => button.onclick = () => { state.timerSetup.focus = Number(button.dataset.focus); save(); });
       document.querySelectorAll("[data-rest]").forEach(button => button.onclick = () => { state.timerSetup.rest = Number(button.dataset.rest); save(); });
       on("startTimer", () => {
-        // المتصفح لا يسمح بالصوت إلا إذا بدأ من ضغطة المستخدم.
-        try { alertPhase.audio ??= new AudioContext(); void alertPhase.audio.resume(); } catch (error) { console.warn(error); }
+        allowSound();
         startFocus(); render(); scrollTo(0, 0);
       });
       on("pauseTimer", () => {
@@ -1902,6 +2052,7 @@
       if (state.tab === "الرئيسية") content = homeView();
       if (state.tab === "المواد") content = subjectsView();
       if (state.tab === TASKS) content = tasksView();
+      if (state.tab === PLAN) content = planView();
       if (state.tab === STATS) content = statsView();
       if (state.tab === CALENDAR) content = calendarView();
       if (state.tab === NOTES) content = state.noteId ? noteFormView() : notesView();
@@ -2002,6 +2153,7 @@
       bindSubjects();
       bindFlashcards();
       bindTasks();
+      bindPlan();
       bindTimer();
       bindCalendar();
       bindNotes();
@@ -2177,7 +2329,7 @@
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null;
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.slots = []; state.slotForm = null; state.planDay = null;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
