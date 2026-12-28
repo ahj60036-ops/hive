@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11121a">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>Hive — رفاق ثالث ثانوي</title>
   <style>
     :root {
@@ -50,7 +53,7 @@
     .btn:disabled { opacity: .5; cursor: not-allowed; }
     .full { width: 100%; }
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 4px 0 22px; }
-    .topbar .brand-icon { width: 43px; height: 43px; font-size: 21px; }
+    .topbar .brand-icon { width: 43px; height: 43px; }
     .welcome { font-size: .9rem; color: var(--muted); }
     .nav { display: flex; gap: 7px; overflow-x: auto; padding: 5px; margin-bottom: 17px; scrollbar-width: none; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
     .nav::-webkit-scrollbar { display: none; }
@@ -84,6 +87,9 @@
     .actions { display: flex; gap: 7px; flex-wrap: wrap; }
     .login-tabs { display: flex; gap: 8px; margin: 18px 0; }
     .login-tabs button { flex: 1; }
+    .link { border: 0; background: none; padding: 8px 0; color: var(--primary); font-weight: 700; }
+    :root[data-theme="dark"] .link { color: color-mix(in srgb, var(--primary) 60%, #fff); }
+    .code { direction: ltr; text-align: center; font-size: 1.25rem; font-weight: 750; letter-spacing: .06em; }
     .settings-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
     .settings-row:last-child { border-bottom: 0; }
     .settings-row > div { min-width: 0; }
@@ -121,8 +127,6 @@
     const configured = SUPABASE_URL.startsWith("https://") &&
       !SUPABASE_URL.includes("ضع-") && !SUPABASE_PUBLISHABLE_KEY.includes("ضع-");
     const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
-    // التسجيل مغلق في إعدادات Supabase. غيّرها إلى true فقط بعد فتح التسجيل هناك.
-    const SIGNUPS_OPEN = false;
     const SETTINGS_KEY = "hive-settings-v1";
     const SESSION_KEY = "hive-session-v1";
     const DRAFTS_KEY = "hive-drafts-v1";
@@ -144,7 +148,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -199,6 +203,7 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية";
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
@@ -311,9 +316,24 @@
         state.scoreProfiles = {};
       }
     }
+    // قسم المشرف مستقل: إذا تعذّر تحميله يبقى بقية التطبيق يعمل.
+    async function refreshAdmin() {
+      const { data: isAdmin, error } = await supabase.rpc("is_admin");
+      if (error) { console.warn("Admin check failed.", error); state.isAdmin = false; return; }
+      state.isAdmin = isAdmin === true;
+      if (!state.isAdmin) return;
+      const [members, codes] = await Promise.all([
+        supabase.from("profiles").select("id,display_name,created_at").order("created_at", { ascending: true }),
+        supabase.from("access_codes").select("id,kind,label,target_user,expires_at").is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false })
+      ]);
+      if (members.error) throw members.error;
+      if (codes.error) throw codes.error;
+      state.members = members.data;
+      state.codes = codes.data;
+    }
     async function loadAndRender() {
       try {
-        await refreshData();
+        await Promise.all([refreshData(), refreshAdmin()]);
         render();
       } catch (error) {
         showError(error);
@@ -324,56 +344,81 @@
     function authView() {
       if (!configured) {
         app.innerHTML = `<main class="login-wrap"><section class="login-card">
-          <div class="brand"><div class="brand-icon">🐝</div><div><h1>Hive</h1><div class="muted small">رفاق ثالث ثانوي</div></div></div>
+          <div class="brand"><img class="brand-icon" src="icons/icon.svg" alt=""><div><h1>Hive</h1><div class="muted small">رفاق ثالث ثانوي</div></div></div>
           <p>قبل تسجيل الدخول، أضف رابط مشروع Supabase ومفتاح <b>publishable</b> في أعلى ملف <code>index.html</code>.</p>
           <div class="notice">لا تستخدم مفتاح service_role أو أي مفتاح سري في هذه الصفحة.</div>
         </section></main>`;
         return;
       }
-      const signingUp = SIGNUPS_OPEN && state.authMode === "signup";
+      const mode = state.authMode;
+      const hasCode = mode !== "signin";
       app.innerHTML = `<main class="login-wrap"><section class="login-card">
-        <div class="brand"><div class="brand-icon">🐝</div><div><h1>Hive</h1><div class="muted small">مساحة مذاكرة مشتركة وآمنة</div></div></div>
-        ${SIGNUPS_OPEN ? `<div class="login-tabs">
-          <button class="btn ${signingUp ? "ghost" : ""}" id="showSignin">دخول</button>
-          <button class="btn ${signingUp ? "" : "ghost"}" id="showSignup">حساب جديد</button>
-        </div>` : ""}
+        <div class="brand"><img class="brand-icon" src="icons/icon.svg" alt=""><div><h1>Hive</h1><div class="muted small">مساحة مذاكرة مشتركة وآمنة</div></div></div>
+        ${mode === "reset" ? `<h2 style="margin-top:20px">استعادة الحساب</h2>
+        <p class="muted small">اطلب رمز استعادة من مشرف المجموعة، ثم اختر كلمة مرور جديدة.</p>` : `<div class="login-tabs">
+          <button class="btn ${hasCode ? "ghost" : ""}" data-auth="signin">دخول</button>
+          <button class="btn ${hasCode ? "" : "ghost"}" data-auth="invite">لدي رمز دعوة</button>
+        </div>`}
         <form id="authForm">
-          ${signingUp ? `<label class="field">الاسم الظاهر<input name="display_name" maxlength="60" required autocomplete="name"></label>` : ""}
-          <label class="field">البريد الإلكتروني<input name="email" type="email" required autocomplete="email"></label>
-          <label class="field">كلمة المرور<input name="password" type="password" minlength="8" required autocomplete="${signingUp ? "new-password" : "current-password"}"></label>
-          <button class="btn full" type="submit">${signingUp ? "إنشاء حساب" : "دخول"}</button>
+          ${hasCode ? `<label class="field">${mode === "invite" ? "رمز الدعوة" : "رمز الاستعادة"}<input class="code" name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" value="${esc(state.authCode)}"></label>` : ""}
+          ${mode === "invite" ? `<label class="field">الاسم الظاهر<input name="display_name" maxlength="60" required autocomplete="name"></label>` : ""}
+          ${mode === "reset" ? "" : `<label class="field">البريد الإلكتروني<input name="email" type="email" required autocomplete="email"></label>`}
+          <label class="field">${mode === "reset" ? "كلمة المرور الجديدة" : "كلمة المرور"}<input name="password" type="password" minlength="8" required autocomplete="${hasCode ? "new-password" : "current-password"}"></label>
+          <button class="btn full" type="submit">${{ signin: "دخول", invite: "إنشاء حساب", reset: "تغيير كلمة المرور والدخول" }[mode]}</button>
         </form>
-        <p class="muted small">كلمة المرور يجب ألا تقل عن ٨ أحرف.</p>
-        ${SIGNUPS_OPEN ? "" : `<div class="notice small">الانضمام إلى Hive بالدعوة فقط حاليًا. إذا لم يكن لديك حساب، فاطلب دعوة من مشرف المجموعة.</div>`}
+        ${hasCode ? `<p class="muted small">كلمة المرور يجب ألا تقل عن ٨ أحرف.</p>` : ""}
+        ${mode === "invite" ? "" : `<button class="link small" data-auth="${mode === "signin" ? "reset" : "signin"}">${mode === "signin" ? "نسيت كلمة المرور؟" : "الرجوع لتسجيل الدخول"}</button>`}
+        ${mode === "signin" ? `<div class="notice small">الانضمام إلى Hive بالدعوة فقط. إذا لم يكن لديك حساب، فاطلب رمز دعوة من مشرف المجموعة.</div>` : ""}
       </section></main>`;
-      document.getElementById("showSignin")?.addEventListener("click", () => { state.authMode = "signin"; authView(); });
-      document.getElementById("showSignup")?.addEventListener("click", () => { state.authMode = "signup"; authView(); });
+      document.querySelectorAll("[data-auth]").forEach(button => button.onclick = () => {
+        state.authMode = button.dataset.auth; state.authCode = ""; authView();
+      });
       document.getElementById("authForm").onsubmit = async event => {
         event.preventDefault();
         if (!ensureConfigured()) return;
         const form = event.currentTarget;
-        const email = form.elements.email.value.trim();
         const password = form.elements.password.value;
+        let email = form.elements.email?.value.trim();
         await submitOnce(form, async () => {
-          const result = signingUp
-            ? await supabase.auth.signUp({ email, password, options: { data: { display_name: form.elements.display_name.value.trim() } } })
-            : await supabase.auth.signInWithPassword({ email, password });
-          if (result.error) throw result.error;
-          if (signingUp && !result.data.session) {
-            notify("تم إنشاء الحساب. افتح بريدك الإلكتروني لتأكيده، ثم سجّل الدخول.");
-          } else {
-            await enterApp(result.data.user);
+          if (hasCode) {
+            email = await redeemCode({
+              kind: mode, code: form.elements.code.value, password, email,
+              display_name: form.elements.display_name?.value.trim()
+            });
+            // استُخدم الرمز، فلو تعثر الدخول التلقائي يكفي تسجيل الدخول العادي.
+            state.authMode = "signin"; state.authCode = "";
           }
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) {
+            if (hasCode) { authView(); throw new Error("تم حفظ حسابك، لكن تعذّر الدخول تلقائيًا. سجّل الدخول بكلمة المرور الجديدة."); }
+            throw error;
+          }
+          await enterApp(data.user);
         });
       };
     }
+    async function redeemCode(body) {
+      const { data, error } = await supabase.functions.invoke("redeem-code", { body });
+      if (!error) return data.email;
+      const details = await error.context?.json?.().catch(() => null);
+      throw new Error(details?.error || "تعذّر الاتصال بالخدمة. تحقق من الإنترنت وحاول مرة أخرى.");
+    }
+    // رابط المشاركة يحمل الرمز بعد علامة #، فلا يُرسل إلى خادم الموقع.
+    function readCodeFromLink() {
+      const match = location.hash.match(/^#(invite|reset)=([0-9A-Za-z-]{1,20})$/);
+      if (!match) return;
+      state.authMode = match[1]; state.authCode = match[2].toUpperCase();
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    readCodeFromLink();
+    addEventListener("hashchange", () => { readCodeFromLink(); if (!state.user) authView(); });
 
     function shell(content) {
       app.innerHTML = `<main class="wrap">
-        <header class="topbar"><div class="brand"><div class="brand-icon">🐝</div>
+        <header class="topbar"><div class="brand"><img class="brand-icon" src="icons/icon.svg" alt="">
           <div><h1>Hive</h1><div class="welcome">مرحبًا، ${esc(displayName(state.profile, state.user.email))}</div></div>
         </div><button class="btn ghost" id="logoutBtn">خروج</button></header>
-        <nav class="nav">${["الرئيسية", "بنك الأسئلة", "اختبار سريع", "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", "الإعدادات"].map(name =>
+        <nav class="nav">${["الرئيسية", "بنك الأسئلة", "اختبار سريع", "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"].map(name =>
           `<button data-tab="${esc(name)}" class="${state.tab === name ? "active" : ""}">${esc(name)}</button>`).join("")}</nav>
         ${content}
       </main>`;
@@ -393,7 +438,7 @@
 
     function homeView() {
       const upcoming = state.exams.find(exam => new Date(exam.exam_at) > new Date());
-      return `<section class="card hero"><h2>أهلًا بك في Hive 🐝</h2>
+      return `<section class="card hero"><h2>أهلًا بك في Hive</h2>
         <p class="muted">أضيفوا الأسئلة، اختبروا أنفسكم، وتابعوا الاستعداد للاختبارات.</p>
         <div class="stats">
           <div class="stat">أسئلة البنك<strong>${state.questions.length}</strong></div>
@@ -512,6 +557,80 @@
       </section>`;
     }
 
+    function membersView() {
+      const nameOf = id => state.members.find(member => member.id === id)?.display_name || "عضو";
+      const created = state.newCode;
+      return `<section class="card"><h2>دعوة عضو جديد</h2>
+        <p class="muted small">أنشئ رمزًا وأرسله لصديقك. يعمل مرة واحدة، وينتهي بعد ٧ أيام.</p>
+        <form id="inviteForm"><label class="field">لمن الدعوة؟ (اختياري)<input name="label" maxlength="60" placeholder="مثال: أخوي محمد"></label>
+          <button class="btn" type="submit">رمز دعوة جديد</button></form></section>
+        ${created ? `<section class="card hero" id="newCodeCard"><h2>${created.kind === "invite" ? "رمز الدعوة جاهز" : `رمز استعادة لـ ${esc(created.name)}`}</h2>
+          <input class="code" id="newCodeValue" readonly value="${esc(created.code)}" aria-label="الرمز">
+          <p class="muted small">انسخه أو شاركه الآن، فلن يظهر مرة أخرى بعد إغلاق الصفحة. ${created.kind === "reset" ? "ينتهي بعد ٢٤ ساعة. أرسله لصاحب الحساب فقط." : ""}</p>
+          <div class="actions"><button class="btn" id="shareCode">مشاركة</button><button class="btn secondary" id="copyCode">نسخ الرسالة</button><button class="btn ghost" id="hideCode">إخفاء</button></div></section>` : ""}
+        <section class="card"><div class="row"><h2>الأعضاء</h2><span class="pill">${state.members.length}</span></div>
+          ${state.members.map(member => `<div class="item row"><span>${esc(member.display_name)}${member.id === state.user.id ? ' <span class="pill">أنت</span>' : ""}</span>
+            ${member.id === state.user.id ? "" : `<button class="btn secondary small" data-reset-member="${member.id}">رمز استعادة</button>`}</div>`).join("")}</section>
+        <section class="card"><h2>رموز لم تُستخدم</h2>
+          ${state.codes.length ? state.codes.map(code => `<div class="item row"><div><strong>${code.kind === "invite" ? `دعوة${code.label ? `: ${esc(code.label)}` : ""}` : `استعادة: ${esc(nameOf(code.target_user))}`}</strong>
+            <div class="muted small">ينتهي ${esc(formatDate(code.expires_at))}</div></div><button class="btn danger small" data-cancel-code="${code.id}">إلغاء</button></div>`).join("") : `<div class="empty">لا توجد رموز فعّالة.</div>`}</section>`;
+    }
+    async function createCode(kind, label, member) {
+      const { data, error } = await supabase.rpc("create_access_code", { p_kind: kind, p_label: label, p_target: member?.id ?? null });
+      if (error) throw error;
+      state.newCode = { kind, code: data, name: member?.display_name };
+      await loadAndRender();
+      document.getElementById("newCodeCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    function codeMessage({ kind, code }) {
+      const link = `${location.origin}${location.pathname}#${kind}=${code}`;
+      return kind === "invite"
+        ? `أدعوك للانضمام إلى Hive للمذاكرة.\nافتح الرابط وأنشئ حسابك:\n${link}\nرمز الدعوة: ${code}`
+        : `رمز استعادة حسابك في Hive: ${code}\nافتح الرابط واختر كلمة مرور جديدة:\n${link}`;
+    }
+    async function copyCodeMessage() {
+      try {
+        await navigator.clipboard.writeText(codeMessage(state.newCode));
+        notify("نُسخت الرسالة. ألصقها في المحادثة.");
+      } catch (error) {
+        console.warn("Clipboard unavailable.", error);
+        document.getElementById("newCodeValue")?.select();
+        notify("تعذّر النسخ تلقائيًا. انسخ الرمز المحدد بنفسك.", "error");
+      }
+    }
+    function bindMembers() {
+      document.getElementById("inviteForm")?.addEventListener("submit", event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        void submitOnce(form, () => createCode("invite", form.elements.label.value.trim()));
+      });
+      document.querySelectorAll("[data-reset-member]").forEach(button => button.onclick = async () => {
+        const member = state.members.find(item => item.id === button.dataset.resetMember);
+        if (!confirm(`هل تريد إنشاء رمز استعادة لحساب ${member.display_name}؟ من يملك الرمز يستطيع تغيير كلمة مرور الحساب.`)) return;
+        button.disabled = true;
+        try { await createCode("reset", "", member); }
+        catch (error) { showError(error); button.disabled = false; }
+      });
+      document.querySelectorAll("[data-cancel-code]").forEach(button => button.onclick = async () => {
+        if (!confirm("هل تريد إلغاء هذا الرمز؟ لن يعمل بعد الآن.")) return;
+        button.disabled = true;
+        try {
+          const { error } = await supabase.from("access_codes").delete().eq("id", button.dataset.cancelCode);
+          if (error) throw error;
+          state.newCode = null;
+          await loadAndRender();
+          notify("أُلغي الرمز.");
+        } catch (error) { showError(error); button.disabled = false; }
+      });
+      document.getElementById("hideCode")?.addEventListener("click", () => { state.newCode = null; render(); });
+      document.getElementById("copyCode")?.addEventListener("click", copyCodeMessage);
+      document.getElementById("shareCode")?.addEventListener("click", async () => {
+        if (!navigator.share) return copyCodeMessage();
+        try { await navigator.share({ text: codeMessage(state.newCode) }); }
+        catch (error) { if (error.name !== "AbortError") await copyCodeMessage(); }
+      });
+    }
+
     function settingsView() {
       const colors = [
         ["#6d5ce8", "بنفسجي"], ["#3176d2", "أزرق"], ["#168260", "أخضر"],
@@ -546,6 +665,7 @@
 
     function render() {
       if (!state.user) return authView();
+      if (state.tab === "الأعضاء" && !state.isAdmin) state.tab = "الرئيسية";
       let content = "";
       if (state.tab === "الرئيسية") content = homeView();
       if (state.tab === "بنك الأسئلة") content = bankView();
@@ -553,6 +673,7 @@
       if (state.tab === "مواعيد الاختبارات") content = examsView();
       if (state.tab === "النقاط الأسبوعية") content = pointsView();
       if (state.tab === "أراجعها") content = reviewView();
+      if (state.tab === "الأعضاء") content = membersView();
       if (state.tab === "الإعدادات") content = settingsView();
       shell(content);
       bindEvents();
@@ -617,6 +738,7 @@
         state.editingQuestion = null; render();
       });
       bindQuestionButtons();
+      bindMembers();
       document.getElementById("startQuiz")?.addEventListener("click", () => {
         const shuffled = [...state.questions].sort(() => Math.random() - 0.5).slice(0, 10);
         state.quiz = {
@@ -778,6 +900,7 @@
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية";
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
