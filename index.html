@@ -88,6 +88,13 @@
     .counter { display: flex; align-items: center; gap: 9px; }
     .counter input { flex: 1; min-width: 0; text-align: center; font-weight: 700; }
     @media (prefers-reduced-motion: reduce) { .flash-inner { transition: none; } }
+    .prewrap { white-space: pre-line; }
+    .late { color: var(--red); }
+    .timer-chip { border: 0; background: var(--primary-soft); color: var(--primary); border-radius: 999px; padding: 9px 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    :root[data-theme="dark"] .timer-chip { color: color-mix(in srgb, var(--primary) 60%, #fff); }
+    .clock { width: 230px; height: 230px; margin: 14px auto; display: grid; place-content: center; text-align: center; border-radius: 50%; background: radial-gradient(closest-side, var(--card) 89%, transparent 90%), conic-gradient(var(--primary) var(--part, 0%), var(--surface) 0); }
+    .clock strong { font-size: 2.9rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    details summary { cursor: pointer; font-weight: 700; }
     .menu-item { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; font-weight: 700; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
     .card { padding: 21px; margin-bottom: 15px; }
@@ -177,7 +184,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { decks: [], deckId: null, study: null, builder: null, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -202,7 +209,7 @@
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, deckId: state.deckId, editingQuestion: state.editingQuestion,
+          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
@@ -223,7 +230,8 @@
         if (!saved || saved.userId !== state.user.id) return;
         state.tab = saved.tab || state.tab;
         state.subjectId = saved.subjectId || null;
-        state.deckId = saved.deckId || null;
+        state.flash = saved.flash || null;
+        state.study = saved.study || null;
         state.editingQuestion = saved.editingQuestion || null;
         if (saved.quiz?.submitting) {
           // لا نعرف هل وصلت النتيجة، فلا نعيد إرسالها حتى لا تُحسب النقاط مرتين.
@@ -235,7 +243,7 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.deckId = null; state.study = null; state.builder = null;
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
@@ -306,7 +314,7 @@
       return true;
     }
     async function refreshData() {
-      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, decks] = await Promise.all([
+      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("exams").select("*").order("exam_at", { ascending: true }),
         supabase.from("weekly_scores").select("*").eq("week_start", weekStart()).order("points", { ascending: false }),
@@ -316,9 +324,11 @@
         supabase.from("units").select("id,subject_id,term,name,position").order("position", { ascending: true }),
         supabase.from("lessons").select("id,unit_id,name,position").order("position", { ascending: true }),
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", state.user.id),
-        supabase.from("flashcard_decks").select("*").eq("user_id", state.user.id).order("created_at", { ascending: false })
+        supabase.from("flashcards").select("id,subject_id,term,lesson_id,front,back,known,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }),
+        supabase.from("tasks").select("id,title,subject_id,due_date,done_at,created_at").eq("user_id", state.user.id).order("created_at", { ascending: true }),
+        supabase.from("study_sessions").select("id,subject_id,minutes,ended_at").eq("user_id", state.user.id).gte("ended_at", studyWeekStart().toISOString())
       ]);
-      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, decks]) {
+      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions]) {
         if (result.error) throw result.error;
       }
       state.questions = questions.data;
@@ -328,13 +338,16 @@
       state.profile = profile.data;
       state.subjects = subjects.data;
       if (state.quizSetup.subject && !state.subjects.some(subject => subject.name === state.quizSetup.subject)) state.quizSetup.subject = "";
-      if (state.builder?.subjectId && !state.subjects.some(subject => subject.id === state.builder.subjectId)) state.builder = null;
       state.units = units.data;
       state.lessons = lessons.data;
-      state.decks = decks.data;
-      if (state.deckId && !state.decks.some(deck => deck.id === state.deckId)) { state.deckId = null; state.study = null; }
+      state.cards = cards.data;
+      state.tasks = tasks.data;
+      state.sessions = sessions.data;
+      if (state.flash && !state.subjects.some(subject => subject.id === state.flash.subjectId)) { state.flash = null; state.study = null; }
+      if (state.flash?.editing && !state.cards.some(card => card.id === state.flash.editing)) state.flash.editing = null;
+      if (state.editingTask && !state.tasks.some(task => task.id === state.editingTask)) state.editingTask = null;
       state.done = new Set(progress.data.map(row => row.lesson_id));
-      if (state.subjectId && !currentSubject()) { state.subjectId = null; state.managing = false; state.deckId = null; state.study = null; state.builder = null; }
+      if (state.subjectId && !currentSubject()) { state.subjectId = null; state.managing = false; }
       if (state.filter && !state.subjects.some(subject => subject.name === state.filter)) state.filter = "";
       if (state.lessonFilter && !state.lessons.some(lesson => lesson.id === state.lessonFilter)) state.lessonFilter = "";
       const questionIds = new Set(state.questions.map(question => question.id));
@@ -461,7 +474,7 @@
     readCodeFromLink();
     addEventListener("hashchange", () => { readCodeFromLink(); if (!state.user) authView(); });
 
-    const FLASH = "فلاش كاردز";
+    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة";
     const NAV = [
       ["الرئيسية", "الرئيسية", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
       ["المواد", "المواد", "M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"],
@@ -472,8 +485,8 @@
     // داخل قسم الاختبارات يتحول الشريط إلى الاختبارات والفلاش كاردز، مع زر الرجوع للرئيسية.
     const QUIZ_NAV = [NAV[0], NAV[3], [FLASH, FLASH, "M8 4h11v13H8zM5 8v12h11"]];
     function openTab(tab) {
-      if (tab === "المواد") { state.subjectId = null; state.managing = false; state.deckId = null; state.study = null; state.builder = null; state.addingTo = null; }
-      if (tab === FLASH) { state.deckId = null; state.study = null; state.builder = null; }
+      if (tab === "المواد") { state.subjectId = null; state.managing = false; state.addingTo = null; }
+      if (tab === FLASH) { state.flash = null; state.study = null; }
       state.tab = tab;
       render();
       scrollTo(0, 0);
@@ -484,7 +497,7 @@
       app.innerHTML = `<main class="wrap">
         <header class="topbar"><div class="brand"><img class="brand-icon" src="icons/icon.svg" alt="">
           <div><h1>Hive</h1><div class="welcome">مرحبًا، ${esc(displayName(state.profile, state.user.email))}</div></div>
-        </div></header>
+        </div>${state.timer && state.tab !== TIMER ? `<button class="timer-chip" data-tab="${TIMER}" data-clock aria-label="مؤقت المذاكرة">${clockText()}</button>` : ""}</header>
         <nav class="nav">${nav.map(([tab, label, icon]) =>
           `<button data-tab="${tab}" class="${active === tab ? "active" : ""}" ${active === tab ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${label}</button>`).join("")}</nav>
         ${content}
@@ -498,7 +511,7 @@
     }
 
     function moreView() {
-      const pages = ["مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
+      const pages = [TASKS, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
       return `<div class="page-head"><h2>المزيد</h2></div><section class="card">
         ${pages.map(page => `<button class="item row menu-item" data-tab="${page}">${page}<span class="muted" aria-hidden="true">‹</span></button>`).join("")}
         <button class="item row menu-item" id="logoutBtn" style="color:var(--red)">خروج</button></section>`;
@@ -522,10 +535,10 @@
     const progressBar = ({ done, total }) => `<span class="bar"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span>`;
     const termSwitch = terms => `<div class="segment">${terms.map(term => `<button data-term="${term}" class="${state.settings.term === term ? "active" : ""}">${TERMS[term]}</button>`).join("")}</div>`;
     const subjectOptions = selected => state.subjects.map(subject => `<option ${selected === subject.name ? "selected" : ""}>${esc(subject.name)}</option>`).join("");
-    function lessonOptions(subjectName, selected) {
+    function lessonOptions(subjectName, selected, term) {
       const subject = state.subjects.find(item => item.name === subjectName);
       if (!subject) return "";
-      return unitsOf(subject.id).sort((a, b) => a.term - b.term || a.position - b.position).map(unit =>
+      return unitsOf(subject.id, term).sort((a, b) => a.term - b.term || a.position - b.position).map(unit =>
         `<optgroup label="${esc(`${TERMS[unit.term]} — ${unit.name}`)}">${lessonsOf(unit.id).map(lesson => `<option value="${lesson.id}" ${selected === lesson.id ? "selected" : ""}>${esc(lesson.name)}</option>`).join("")}</optgroup>`).join("");
     }
 
@@ -608,7 +621,7 @@
     // رسائل مفهومة بدل أخطاء قاعدة البيانات.
     function subjectError(error) {
       if (error.code === "23505") return new Error("توجد مادة بهذا الاسم.");
-      if (["23503", "23001"].includes(error.code)) return new Error("لا يمكن حذف مادة فيها أسئلة أو مواعيد اختبارات. انقلها أو احذفها أولًا.");
+      if (["23503", "23001"].includes(error.code)) return new Error("لا يمكن حذف مادة فيها أسئلة أو مواعيد اختبارات أو بطاقات كتبها الأعضاء.");
       return error;
     }
     async function saveChange(request, message) {
@@ -715,10 +728,16 @@
           <p class="muted small">اختر المادة وعدد الأسئلة ونوعها.</p>
           <button class="btn" id="goQuiz">ابدأ الاختبار</button>
         </section><section class="card"><h3>فلاش كاردز</h3>
-          <p class="muted small">بطاقات سريعة للحفظ والمراجعة من أسئلة موادك.</p>
+          <p class="muted small">اكتب أفكارك في بطاقات واحفظها بالمراجعة.</p>
           <button class="btn secondary" data-tab="${FLASH}">افتح البطاقات</button>
         </section><section class="card"><h3>أقرب اختبار</h3>
           ${upcoming ? `<p>${esc(upcoming.subject)} — ${esc(upcoming.title)}</p><p class="countdown">${esc(countdown(upcoming.exam_at))}</p><span class="muted small">${esc(formatDate(upcoming.exam_at))}</span>` : `<p class="muted">لا توجد مواعيد قادمة. أضف موعدًا من صفحة المواعيد.</p>`}
+        </section><section class="card"><h3>المهام</h3>
+          ${todayTasks().slice(0, 4).map(taskRow).join("") || `<p class="muted small">لا شيء مطلوب اليوم.</p>`}
+          <button class="btn secondary" data-tab="${TASKS}" style="margin-top:12px">كل المهام</button>
+        </section><section class="card"><h3>مؤقت المذاكرة</h3>
+          <p class="muted small">ذاكرت اليوم: ${durationLabel(studiedMinutes().today)}</p>
+          <button class="btn secondary" data-tab="${TIMER}">افتح المؤقت</button>
         </section></div>`;
     }
 
@@ -836,170 +855,422 @@
         <p class="muted small">نقطة لكل سؤال تجيبه صح، مرة واحدة في الأسبوع.</p></section>`;
     }
 
-    // ===== فلاش كاردز =====
-    const deckQuestions = deck => deck.question_ids.map(id => state.questions.find(question => question.id === id)).filter(Boolean);
-    const knownIn = deck => deckQuestions(deck).filter(question => deck.known_ids.includes(question.id)).length;
+    // ===== فلاش كاردز: بطاقات يكتبها العضو، ولا علاقة لها ببنك الأسئلة =====
     const cardsLabel = count => countLabel(count, "بطاقة واحدة", "بطاقتان", "بطاقات", "بطاقة");
     const NO_LESSON = "";
+    const subjectName = id => state.subjects.find(subject => subject.id === id)?.name || "";
+    const cardsOf = (subjectId, term) => state.cards.filter(card => card.subject_id === subjectId && card.term === term);
+    const cardProgress = cards => ({ done: cards.filter(card => card.known).length, total: cards.length });
     function flashcardsView() {
-      if (state.deckId) return studyView();
-      if (state.builder) return state.builder.subjectId ? deckFormView() : deckSubjectsView();
-      return `<div class="page-head row"><h2>فلاش كاردز</h2><button class="add-btn" id="newDeck" aria-label="مجموعة بطاقات جديدة">+</button></div>
-        ${state.decks.map(deck => {
-          const total = deckQuestions(deck).length, known = knownIn(deck);
-          const subject = state.subjects.find(item => item.id === deck.subject_id);
-          return `<section class="card"><button class="lesson-check" data-deck="${deck.id}" style="width:100%"><span style="flex:1;min-width:0"><strong>${esc(subject?.name)}</strong><br><span class="muted small">${esc(deck.title)}</span></span><span class="pill">${cardsLabel(total)}</span></button>
-            ${progressBar({ done: known, total })}
-            <div class="row" style="margin-top:10px"><span class="muted small">حفظت ${known} من ${total}</span><button class="btn danger small" data-delete-deck="${deck.id}">حذف</button></div></section>`;
-        }).join("") || `<section class="card"><div class="empty">لا توجد بطاقات بعد.<br>اضغط علامة + واختر المادة والدروس وعدد البطاقات.</div></section>`}`;
+      if (state.study) return studyView();
+      if (state.flash?.subjectId) return cardsView();
+      const term = state.settings.term, choosing = Boolean(state.flash);
+      const subjects = state.subjects.filter(subject => choosing ? subject.terms.includes(term) : cardsOf(subject.id, term).length);
+      return `<div class="page-head row"><h2>${choosing ? "اختر المادة" : "فلاش كاردز"}</h2>${choosing ? `<button class="btn ghost small" id="cancelCards">إلغاء</button>` : `<button class="add-btn" id="newCards" aria-label="بطاقة جديدة">+</button>`}</div>
+        ${termSwitch([1, 2])}
+        ${subjects.map(subject => {
+          const progress = cardProgress(cardsOf(subject.id, term));
+          return `<button class="card subject-card" data-cards-of="${subject.id}"><span class="row"><h3>${esc(subject.name)}</h3><span class="muted small">${progress.total ? choosing ? cardsLabel(progress.total) : `حفظت ${progress.done} من ${progress.total}` : "لا بطاقات بعد"}</span></span>${choosing ? "" : progressBar(progress)}</button>`;
+        }).join("") || `<section class="card"><div class="empty">لا توجد بطاقات في ${TERMS[term]}.<br>اضغط علامة + واختر المادة واكتب أول فكرة.</div></section>`}`;
     }
-    function deckSubjectsView() {
-      const term = state.settings.term;
-      return `<div class="page-head"><button class="link small" id="cancelDeck">› رجوع</button><h2>اختر المادة</h2></div>${termSwitch([1, 2])}
-        ${state.subjects.filter(subject => subject.terms.includes(term)).map(subject => {
-          const count = deckGroups(subject.id, term).reduce((sum, group) => sum + group.count, 0);
-          return `<button class="card subject-card row" data-deck-subject="${subject.id}"><h3>${esc(subject.name)}</h3><span class="muted small">${count ? questionsLabel(count) : "لا أسئلة بعد"}</span></button>`;
-        }).join("")}`;
+    // دروس فيها بطاقات فقط، ثم البطاقات غير المرتبطة بدرس.
+    function cardGroups() {
+      const { subjectId } = state.flash, term = state.settings.term, cards = cardsOf(subjectId, term);
+      const lessons = unitsOf(subjectId, term).flatMap(unit => lessonsOf(unit.id).map(lesson => ({ id: lesson.id, unit: unit.id, name: lesson.name })));
+      const lessonIds = new Set(lessons.map(lesson => lesson.id));
+      const groupOf = card => lessonIds.has(card.lesson_id) ? card.lesson_id : NO_LESSON;
+      return [...lessons, { id: NO_LESSON, unit: null, name: "بطاقات بدون درس" }]
+        .map(group => ({ ...group, cards: cards.filter(card => groupOf(card) === group.id) })).filter(group => group.cards.length);
     }
-    // دروس الفصل المختار مع عدد أسئلتها، ثم أسئلة المادة غير المرتبطة بدرس.
-    function deckGroups(subjectId, term) {
-      const name = state.subjects.find(subject => subject.id === subjectId)?.name;
-      const questions = state.questions.filter(question => question.subject === name);
-      const groups = unitsOf(subjectId, term).flatMap(unit => lessonsOf(unit.id).map(lesson => ({
-        id: lesson.id, unit: unit.id, name: lesson.name, count: questions.filter(question => question.lesson_id === lesson.id).length
-      })));
-      const free = questions.filter(question => !question.lesson_id).length;
-      if (free) groups.push({ id: NO_LESSON, unit: null, name: groups.length ? "أسئلة بدون درس" : "كل أسئلة المادة", count: free });
-      return groups;
+    function cardSelection() {
+      const groups = cardGroups();
+      const pool = groups.filter(group => groups.length === 1 || !state.flash.skipped.includes(group.id)).flatMap(group => group.cards);
+      return { pool, available: pool.length, count: Math.min(state.flash.count || pool.length, pool.length) };
     }
-    function deckSelection() {
-      const { subjectId, picked, count } = state.builder;
+    function cardsView() {
+      const { subjectId, adding, editing, skipped } = state.flash, term = state.settings.term;
       const subject = state.subjects.find(item => item.id === subjectId);
-      const groups = deckGroups(subjectId, state.settings.term);
-      const chosen = groups.filter(group => picked.has(group.id));
-      const pool = state.questions.filter(question => question.subject === subject.name && chosen.some(group => group.id === (question.lesson_id || NO_LESSON)));
-      const available = Math.min(pool.length, 200);
-      return { subject, groups, chosen, pool, available, count: Math.min(count, available) };
+      const cards = cardsOf(subjectId, term), groups = cardGroups();
+      return `<div class="page-head"><button class="link small" data-tab="${FLASH}">› كل البطاقات</button>
+          <div class="row"><h2>${esc(subject.name)}</h2>${adding || editing ? "" : `<button class="add-btn" id="addCard" aria-label="بطاقة جديدة">+</button>`}</div></div>
+        ${subject.terms.length > 1 ? termSwitch(subject.terms) : `<p class="muted small page-head">${TERMS[term]}</p>`}
+        ${adding || editing ? cardFormView() : cards.length ? cardPickerView(groups, skipped) : ""}
+        <section class="card"><div class="row"><h3 style="margin:0">بطاقاتي</h3><span class="pill">${cardsLabel(cards.length)}</span></div>
+          ${cards.map(card => `<article class="item"><p style="margin-top:0"><strong class="prewrap">${esc(card.front)}</strong>${card.known ? ` <span class="pill">محفوظة</span>` : ""}</p><p class="muted prewrap">${esc(card.back)}</p>
+            <div class="actions"><button class="btn secondary small" data-edit-card="${card.id}">تعديل</button><button class="btn danger small" data-delete-card="${card.id}">حذف</button></div></article>`).join("") || `<div class="empty">لا توجد بطاقات هنا بعد.</div>`}</section>`;
     }
-    function deckFormView() {
-      const { subject, groups, available, count } = deckSelection();
-      const { picked } = state.builder;
-      const pick = (attribute, checked, label, total, strong) => `<label class="pick"><input type="checkbox" ${attribute} ${checked ? "checked" : ""}><span>${strong ? `<strong>${esc(label)}</strong>` : esc(label)}</span><span class="muted small">${total}</span></label>`;
-      const lessonPick = group => pick(`data-pick="${group.id}"`, picked.has(group.id), group.name, questionsLabel(group.count));
-      const withQuestions = groups.filter(group => group.count);
-      const free = withQuestions.find(group => group.id === NO_LESSON);
-      return `<div class="page-head"><button class="link small" id="backToDeckSubjects">› المواد</button><h2>${esc(subject.name)}</h2></div>
-        ${withQuestions.length ? `<section class="card"><h3>الوحدات والدروس</h3><p class="muted small">${TERMS[state.settings.term]}. اختر ما تريد مراجعته.</p>
-          ${unitsOf(subject.id, state.settings.term).map(unit => {
-            const lessons = withQuestions.filter(group => group.unit === unit.id);
-            return lessons.length ? pick(`data-pick-unit="${unit.id}"`, lessons.every(group => picked.has(group.id)), unit.name, "الوحدة كاملة", true) + `<div style="padding-inline-start:26px">${lessons.map(lessonPick).join("")}</div>` : "";
-          }).join("")}${free ? lessonPick(free) : ""}</section>
-        <section class="card"><label class="field">عدد البطاقات<span class="counter"><button class="btn ghost" id="fewerCards" aria-label="أقل" ${count <= 1 ? "disabled" : ""}>−</button><input id="cardCount" type="number" inputmode="numeric" min="1" max="${available}" value="${count}" ${available ? "" : "disabled"}><button class="btn ghost" id="moreCards" aria-label="أكثر" ${count >= available ? "disabled" : ""}>+</button></span></label>
-          <p class="muted small">${available ? `المتاح: ${questionsLabel(available)}` : "اختر درسًا واحدًا على الأقل."}</p>
-          <button class="btn full" id="createDeck" ${available ? "" : "disabled"}>أنشئ البطاقات</button></section>`
-        : `<section class="card"><div class="empty">لا توجد أسئلة في هذه المادة بعد.<br>أضف أسئلة وستصبح بطاقات.</div><button class="btn secondary full" data-tab="بنك الأسئلة">أضف سؤالًا</button></section>`}`;
+    function cardFormView() {
+      const { editing, lessonId } = state.flash;
+      const edited = state.cards.find(card => card.id === editing);
+      const lessons = lessonOptions(subjectName(state.flash.subjectId), edited ? edited.lesson_id : lessonId, state.settings.term);
+      return `<section class="card"><h3>${edited ? "تعديل البطاقة" : "بطاقة جديدة"}</h3><form id="cardForm">
+        ${lessons.includes("<option") ? `<label class="field">الدرس (اختياري)<select name="lesson_id"><option value="">بدون درس</option>${lessons}</select></label>` : ""}
+        <label class="field">وجه البطاقة<textarea name="front" required maxlength="400" placeholder="الفكرة أو المصطلح أو السؤال">${esc(edited?.front)}</textarea></label>
+        <label class="field">ظهر البطاقة<textarea name="back" required maxlength="1000" placeholder="الشرح أو التعريف أو القانون">${esc(edited?.back)}</textarea></label>
+        <div class="actions"><button class="btn" type="submit">${edited ? "حفظ التعديل" : "احفظ وأضف غيرها"}</button><button class="btn ghost" type="button" id="closeCardForm">${edited ? "إلغاء" : "تم"}</button></div></form></section>`;
     }
-    function currentStudy() {
-      const deck = state.decks.find(item => item.id === state.deckId);
-      const existing = deckQuestions(deck);
-      if (state.study?.deckId !== deck.id) {
-        state.study = { deckId: deck.id, flipped: false, choices: false, queue: shuffle(existing.filter(question => !deck.known_ids.includes(question.id)).map(question => question.id)) };
-      }
-      state.study.queue = state.study.queue.filter(id => existing.some(question => question.id === id));
-      return { deck, total: existing.length, known: knownIn(deck), question: existing.find(item => item.id === state.study.queue[0]) };
+    function cardPickerView(groups, skipped) {
+      const { available, count } = cardSelection();
+      const pick = (attribute, checked, label, note, strong) => `<label class="pick"><input type="checkbox" ${attribute} ${checked ? "checked" : ""}><span>${strong ? `<strong>${esc(label)}</strong>` : esc(label)}</span><span class="muted small">${note}</span></label>`;
+      const lessonPick = group => pick(`data-pick="${group.id}"`, !skipped.includes(group.id), group.name, cardsLabel(group.cards.length));
+      const free = groups.find(group => group.id === NO_LESSON);
+      return `<section class="card"><h3>راجع بطاقاتك</h3>
+        ${groups.length > 1 ? `<p class="muted small">اختر الوحدات والدروس.</p>${unitsOf(state.flash.subjectId, state.settings.term).map(unit => {
+          const lessons = groups.filter(group => group.unit === unit.id);
+          return lessons.length ? pick(`data-pick-unit="${unit.id}"`, lessons.every(group => !skipped.includes(group.id)), unit.name, "الوحدة كاملة", true) + `<div style="padding-inline-start:26px">${lessons.map(lessonPick).join("")}</div>` : "";
+        }).join("")}${free ? lessonPick(free) : ""}` : ""}
+        <label class="field">عدد البطاقات<span class="counter"><button type="button" class="btn ghost" id="fewerCards" aria-label="أقل" ${count <= 1 ? "disabled" : ""}>−</button><input id="cardCount" type="number" inputmode="numeric" min="1" max="${available}" value="${count}" ${available ? "" : "disabled"}><button type="button" class="btn ghost" id="moreCards" aria-label="أكثر" ${count >= available ? "disabled" : ""}>+</button></span></label>
+        <p class="muted small">${available ? `المتاح: ${cardsLabel(available)}. نبدأ بما لم تحفظه.` : "اختر درسًا واحدًا على الأقل."}</p>
+        <button class="btn full" id="startCards" ${available ? "" : "disabled"}>ابدأ المراجعة</button></section>`;
     }
     function studyView() {
-      const { deck, total, known, question } = currentStudy();
-      const { flipped, choices } = state.study;
-      const subject = state.subjects.find(item => item.id === deck.subject_id);
-      const head = `<div class="page-head"><button class="link small" data-tab="${FLASH}">› كل البطاقات</button><div class="row"><h2>${esc(subject?.name)}</h2><span class="pill">حفظت ${known} من ${total}</span></div>${progressBar({ done: known, total })}</div>`;
-      if (!question) return `${head}<section class="card" style="text-align:center"><h2>${total ? "أحسنت، حفظت كل البطاقات" : "حُذفت أسئلة هذه المجموعة"}</h2>
-        ${total ? `<button class="btn" id="restartDeck">راجعها من جديد</button>` : ""}</section>`;
-      return `${head}<button class="flash ${flipped ? "flipped" : ""}" id="flashcard" aria-label="اقلب البطاقة"><span class="flash-inner">
-          <span class="flash-face" aria-hidden="${flipped}">${isTrueFalse(question) ? `<span class="pill">صح أم خطأ؟</span>` : ""}<strong>${esc(question.question_text)}</strong>
-            ${choices ? `<span>${question.choices.map(choice => `• ${esc(choice)}`).join("<br>")}</span>` : ""}<span class="muted small">اضغط لرؤية الإجابة</span></span>
-          <span class="flash-face flash-back" aria-hidden="${!flipped}"><strong>${esc(question.choices[question.correct_index])}</strong><span class="muted">${esc(question.explanation)}</span></span></span></button>
-        <div class="row" id="flashFront" style="margin-top:14px;justify-content:center" ${flipped ? "hidden" : ""}>${isTrueFalse(question) || choices ? "" : `<button class="link small" id="showChoices">أظهر الخيارات</button>`}</div>
-        <div class="grid" id="flashBack" style="margin-top:14px;grid-template-columns:1fr 1fr" ${flipped ? "" : "hidden"}><button class="btn ghost" id="cardAgain">أعدها لي</button><button class="btn" id="cardKnown">حفظتها</button></div>`;
+      const study = state.study;
+      study.queue = study.queue.filter(id => state.cards.some(card => card.id === id));
+      const total = study.done + study.queue.length, card = state.cards.find(item => item.id === study.queue[0]);
+      const head = `<div class="page-head"><button class="link small" id="endStudy">› بطاقات ${esc(subjectName(state.flash.subjectId))}</button><div class="row"><h2>${esc(subjectName(state.flash.subjectId))}</h2><span class="pill">${study.done} من ${total}</span></div>${progressBar({ done: study.done, total })}</div>`;
+      if (!card) return `${head}<section class="card" style="text-align:center"><h2>أحسنت، أنهيت المراجعة</h2><button class="btn" id="closeStudy">العودة للبطاقات</button></section>`;
+      return `${head}<button class="flash ${study.flipped ? "flipped" : ""}" id="flashcard" aria-label="اقلب البطاقة"><span class="flash-inner">
+          <span class="flash-face" aria-hidden="${study.flipped}"><strong class="prewrap">${esc(card.front)}</strong><span class="muted small">اضغط لقلب البطاقة</span></span>
+          <span class="flash-face flash-back" aria-hidden="${!study.flipped}"><strong class="prewrap">${esc(card.back)}</strong></span></span></button>
+        <div class="grid" id="flashBack" style="margin-top:14px;grid-template-columns:1fr 1fr" ${study.flipped ? "" : "hidden"}><button class="btn ghost" id="cardAgain">أعدها لي</button><button class="btn" id="cardKnown">حفظتها</button></div>`;
     }
     // الحفظ بالترتيب حتى لا تكتب ضغطة قديمة فوق ضغطة أحدث.
-    let deckSaves = Promise.resolve();
-    function saveKnown(deck, knownIds) {
-      deck.known_ids = knownIds;
-      deckSaves = deckSaves.then(async () => {
-        const { error } = await supabase.from("flashcard_decks").update({ known_ids: knownIds }).eq("id", deck.id);
+    let cardSaves = Promise.resolve();
+    function saveKnown(card, known) {
+      if (card.known === known) return;
+      card.known = known;
+      cardSaves = cardSaves.then(async () => {
+        const { error } = await supabase.from("flashcards").update({ known }).eq("id", card.id);
         if (error) throw error;
       }).catch(showError);
     }
+    const on = (id, action) => document.getElementById(id)?.addEventListener("click", action);
     function bindFlashcards() {
-      const on = (id, action) => document.getElementById(id)?.addEventListener("click", action);
-      const builder = state.builder;
-      on("newDeck", () => { state.builder = { subjectId: null, picked: new Set(), count: 10 }; render(); scrollTo(0, 0); });
-      on("cancelDeck", () => openTab(FLASH));
-      on("backToDeckSubjects", () => { builder.subjectId = null; render(); });
-      document.querySelectorAll("[data-deck-subject]").forEach(button => button.onclick = () => {
-        builder.subjectId = button.dataset.deckSubject;
-        builder.picked = new Set(deckGroups(builder.subjectId, state.settings.term).filter(group => group.count).map(group => group.id));
-        builder.count = 10;
+      const flash = state.flash;
+      on("newCards", () => { state.flash = { subjectId: null }; render(); scrollTo(0, 0); });
+      on("cancelCards", () => openTab(FLASH));
+      document.querySelectorAll("[data-cards-of]").forEach(button => button.onclick = () => {
+        state.flash = { subjectId: button.dataset.cardsOf, adding: Boolean(flash), editing: null, skipped: [], count: null, lessonId: null };
         render(); scrollTo(0, 0);
       });
-      const toggle = (ids, checked) => { ids.forEach(id => checked ? builder.picked.add(id) : builder.picked.delete(id)); render(); };
-      document.querySelectorAll("[data-pick]").forEach(input => input.onchange = () => toggle([input.dataset.pick], input.checked));
-      document.querySelectorAll("[data-pick-unit]").forEach(input => input.onchange = () =>
-        toggle(deckGroups(builder.subjectId, state.settings.term).filter(group => group.count && group.unit === input.dataset.pickUnit).map(group => group.id), input.checked));
-      const setCount = value => { builder.count = Math.max(1, Math.min(deckSelection().available, Math.round(value) || 1)); render(); };
-      on("fewerCards", event => { event.preventDefault(); setCount(deckSelection().count - 1); });
-      on("moreCards", event => { event.preventDefault(); setCount(deckSelection().count + 1); });
+      on("addCard", () => { flash.adding = true; render(); });
+      on("closeCardForm", () => {
+        if (flash.editing) { delete state.drafts[`card-${flash.editing}`]; saveDrafts(); }
+        flash.adding = false; flash.editing = null; render();
+      });
+      document.querySelectorAll("[data-edit-card]").forEach(button => button.onclick = () => { flash.editing = button.dataset.editCard; flash.adding = false; render(); scrollTo(0, 0); });
+      document.querySelectorAll("[data-delete-card]").forEach(button => button.onclick = async () => {
+        if (!confirm("هل تريد حذف هذه البطاقة؟")) return;
+        try { await saveChange(supabase.from("flashcards").delete().eq("id", button.dataset.deleteCard).select("id"), "حُذفت البطاقة."); }
+        catch (error) { showError(error); }
+      });
+      const form = document.getElementById("cardForm");
+      const draftKey = `card-${flash?.editing || flash?.subjectId}`;
+      bindDraft(form, draftKey);
+      form?.addEventListener("submit", event => {
+        event.preventDefault();
+        const row = { front: form.elements.front.value.trim(), back: form.elements.back.value.trim() };
+        if (form.elements.lesson_id) row.lesson_id = form.elements.lesson_id.value || null;
+        const { editing, subjectId } = flash, term = state.settings.term;
+        void submitOnce(form, async () => {
+          const { data, error } = editing
+            ? await supabase.from("flashcards").update(row).eq("id", editing).select("id")
+            : await supabase.from("flashcards").insert({ ...row, subject_id: subjectId, term }).select("id");
+          if (error) throw error;
+          if (!data.length) throw new Error("لم تُحفظ البطاقة. حدّث الصفحة وحاول مرة أخرى.");
+          delete state.drafts[draftKey];
+          saveDrafts();
+          if (editing) flash.editing = null; else flash.lessonId = row.lesson_id || null;
+          await loadAndRender();
+          notify("حُفظت البطاقة.");
+        });
+      });
+      const skip = (ids, checked) => { flash.skipped = checked ? flash.skipped.filter(id => !ids.includes(id)) : [...new Set([...flash.skipped, ...ids])]; render(); };
+      document.querySelectorAll("[data-pick]").forEach(input => input.onchange = () => skip([input.dataset.pick], input.checked));
+      document.querySelectorAll("[data-pick-unit]").forEach(input => input.onchange = () => skip(cardGroups().filter(group => group.unit === input.dataset.pickUnit).map(group => group.id), input.checked));
+      on("fewerCards", () => { flash.count = Math.max(1, cardSelection().count - 1); render(); });
+      on("moreCards", () => { flash.count = cardSelection().count + 1; render(); });
       const countInput = document.getElementById("cardCount");
-      countInput?.addEventListener("input", () => { 
-        builder.count = Math.max(1, Math.round(Number(countInput.value)) || 1);
-        const { count, available } = deckSelection();
+      countInput?.addEventListener("input", () => {
+        flash.count = Math.max(1, Math.round(Number(countInput.value)) || 1);
+        const { count, available } = cardSelection();
         document.getElementById("fewerCards").disabled = count <= 1;
         document.getElementById("moreCards").disabled = count >= available;
       });
-      countInput?.addEventListener("blur", () => { countInput.value = deckSelection().count; });
-      on("createDeck", async event => {
-        const button = event.currentTarget;
-        button.disabled = true;
-        const { subject, groups, chosen, pool, count } = deckSelection();
-        const all = groups.filter(group => group.count).every(group => builder.picked.has(group.id));
-        const names = chosen.filter(group => group.count).map(group => group.name).join("، ");
-        const title = `${TERMS[state.settings.term]}: ${all ? "كل المادة" : names}`;
-        try {
-          const { data, error } = await supabase.from("flashcard_decks").insert({
-            subject_id: subject.id, term: state.settings.term, title: title.length > 200 ? `${title.slice(0, 199)}…` : title,
-            question_ids: shuffle(pool).slice(0, count).map(question => question.id)
-          }).select("id").single();
-          if (error) throw error;
-          state.builder = null; state.deckId = data.id; state.study = null;
-          await loadAndRender();
-          scrollTo(0, 0);
-        } catch (error) { button.disabled = false; showError(error); }
+      countInput?.addEventListener("blur", () => { countInput.value = cardSelection().count; });
+      on("startCards", () => {
+        const { pool, count } = cardSelection();
+        const ordered = [...shuffle(pool.filter(card => !card.known)), ...shuffle(pool.filter(card => card.known))];
+        state.study = { queue: ordered.slice(0, count).map(card => card.id), done: 0, flipped: false };
+        render(); scrollTo(0, 0);
       });
-      document.querySelectorAll("[data-deck]").forEach(button => button.onclick = () => { state.deckId = button.dataset.deck; state.study = null; render(); scrollTo(0, 0); });
-      document.querySelectorAll("[data-delete-deck]").forEach(button => button.onclick = async () => {
-        if (!confirm("هل تريد حذف مجموعة البطاقات؟ تبقى الأسئلة نفسها في البنك.")) return;
-        try { await saveChange(supabase.from("flashcard_decks").delete().eq("id", button.dataset.deleteDeck).select("id"), "حُذفت المجموعة."); }
-        catch (error) { showError(error); }
-      });
+      const endStudy = () => { state.study = null; render(); scrollTo(0, 0); };
+      on("endStudy", endStudy);
+      on("closeStudy", endStudy);
       on("flashcard", event => {
         const flipped = state.study.flipped = !state.study.flipped;
         event.currentTarget.classList.toggle("flipped", flipped);
         event.currentTarget.querySelectorAll(".flash-face").forEach((face, index) => face.setAttribute("aria-hidden", String(flipped === (index === 0))));
-        document.getElementById("flashFront").hidden = flipped;
         document.getElementById("flashBack").hidden = !flipped;
+        saveSession();
       });
-      on("showChoices", () => { state.study.choices = true; render(); });
       const next = known => {
-        const { deck } = currentStudy();
         const id = state.study.queue.shift();
-        if (known) saveKnown(deck, [...deck.known_ids, id]); else state.study.queue.push(id);
-        state.study.flipped = false; state.study.choices = false;
+        const card = state.cards.find(item => item.id === id);
+        if (card) saveKnown(card, known);
+        if (known) state.study.done++; else state.study.queue.push(id);
+        state.study.flipped = false;
         render();
       };
       on("cardKnown", () => next(true));
       on("cardAgain", () => next(false));
-      on("restartDeck", () => { saveKnown(currentStudy().deck, []); state.study = null; render(); });
+    }
+
+    // ===== المهام =====
+    const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const byDue = (a, b) => (a.due_date || "9999").localeCompare(b.due_date || "9999");
+    const openTasks = () => state.tasks.filter(task => !task.done_at).sort(byDue);
+    const todayTasks = () => openTasks().filter(task => task.due_date && task.due_date <= localDay());
+    function dueLabel(day) {
+      if (day === localDay()) return "اليوم";
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      if (day === localDay(tomorrow)) return "غدًا";
+      return new Date(`${day}T12:00:00`).toLocaleDateString("ar-u-ca-gregory", { weekday: "long", day: "numeric", month: "long" });
+    }
+    function taskRow(task) {
+      const late = !task.done_at && task.due_date && task.due_date < localDay();
+      const details = [subjectName(task.subject_id), task.due_date && dueLabel(task.due_date)].filter(Boolean).join(" · ");
+      return `<div class="item lesson"><button class="lesson-check" role="checkbox" aria-checked="${Boolean(task.done_at)}" data-task="${task.id}"><span class="check">${task.done_at ? "✓" : ""}</span><span>${esc(task.title)}${details ? `<br><span class="small ${late ? "late" : "muted"}">${esc(details)}</span>` : ""}</span></button>
+        ${state.tab === TASKS ? `<div class="actions" style="flex-wrap:nowrap">${task.done_at ? "" : `<button class="link small" data-edit-task="${task.id}">تعديل</button>`}<button class="link small late" data-delete-task="${task.id}">حذف</button></div>` : ""}</div>`;
+    }
+    function tasksView() {
+      const today = localDay(), open = openTasks();
+      const edited = state.tasks.find(task => task.id === state.editingTask);
+      const groups = [
+        ["متأخرة", open.filter(task => task.due_date && task.due_date < today)],
+        ["اليوم", open.filter(task => task.due_date === today)],
+        ["القادمة", open.filter(task => task.due_date > today)],
+        ["بدون تاريخ", open.filter(task => !task.due_date)]
+      ];
+      const done = state.tasks.filter(task => task.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at));
+      return `<section class="card"><h2>${edited ? "تعديل المهمة" : "مهمة جديدة"}</h2><form id="taskForm">
+          <label class="field">المهمة<input name="title" required maxlength="200" value="${esc(edited?.title)}" placeholder="مثال: حل تمارين الفصل"></label>
+          <div class="grid"><label class="field">المادة (اختياري)<select name="subject_id"><option value="">بدون مادة</option>${state.subjects.map(subject => `<option value="${subject.id}" ${edited?.subject_id === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("")}</select></label>
+          <label class="field">التاريخ (اختياري)<input name="due_date" type="date" value="${edited?.due_date || ""}"></label></div>
+          <div class="actions"><button class="btn" type="submit">${edited ? "حفظ التعديل" : "إضافة"}</button>${edited ? `<button class="btn ghost" type="button" id="cancelTask">إلغاء</button>` : ""}</div></form></section>
+        ${groups.filter(([, tasks]) => tasks.length).map(([name, tasks]) => `<section class="card"><div class="row"><h3 style="margin:0" class="${name === "متأخرة" ? "late" : ""}">${name}</h3><span class="pill">${tasks.length}</span></div>${tasks.map(taskRow).join("")}</section>`).join("") || `<section class="card"><div class="empty">${done.length ? "أنهيت كل مهامك." : "لا توجد مهام بعد."}</div></section>`}
+        ${done.length ? `<section class="card"><details><summary>المنجزة (${done.length})</summary>${done.map(taskRow).join("")}</details></section>` : ""}`;
+    }
+    async function toggleTask(id) {
+      if (busyLessons.has(id)) return;
+      busyLessons.add(id);
+      const task = state.tasks.find(item => item.id === id), before = task.done_at;
+      const show = value => { task.done_at = value; if ([TASKS, "الرئيسية"].includes(state.tab)) render(); };
+      const value = before ? null : new Date().toISOString();
+      show(value);
+      try {
+        const { data, error } = await supabase.from("tasks").update({ done_at: value }).eq("id", id).select("id");
+        if (error) throw error;
+        if (!data.length) throw new Error("لم تعد هذه المهمة موجودة.");
+      } catch (error) { show(before); showError(error); }
+      finally { busyLessons.delete(id); }
+    }
+    function bindTasks() {
+      document.querySelectorAll("[data-task]").forEach(button => button.onclick = () => void toggleTask(button.dataset.task));
+      document.querySelectorAll("[data-edit-task]").forEach(button => button.onclick = () => { state.editingTask = button.dataset.editTask; render(); scrollTo(0, 0); });
+      document.querySelectorAll("[data-delete-task]").forEach(button => button.onclick = async () => {
+        if (!confirm("هل تريد حذف هذه المهمة؟")) return;
+        try { await saveChange(supabase.from("tasks").delete().eq("id", button.dataset.deleteTask).select("id"), "حُذفت المهمة."); }
+        catch (error) { showError(error); }
+      });
+      const form = document.getElementById("taskForm"), editing = state.editingTask, draftKey = `task-${editing || "new"}`;
+      bindDraft(form, draftKey);
+      const finish = () => { delete state.drafts[draftKey]; saveDrafts(); state.editingTask = null; };
+      on("cancelTask", () => { finish(); render(); });
+      form?.addEventListener("submit", event => {
+        event.preventDefault();
+        const row = { title: form.elements.title.value.trim(), subject_id: form.elements.subject_id.value || null, due_date: form.elements.due_date.value || null };
+        void submitOnce(form, async () => {
+          const { data, error } = editing
+            ? await supabase.from("tasks").update(row).eq("id", editing).select("id")
+            : await supabase.from("tasks").insert(row).select("id");
+          if (error) throw error;
+          if (!data.length) throw new Error("لم تُحفظ المهمة. حدّث الصفحة وحاول مرة أخرى.");
+          finish();
+          await loadAndRender();
+          notify(editing ? "حُفظت المهمة." : "أُضيفت المهمة.");
+        });
+      });
+    }
+
+    // ===== مؤقت المذاكرة =====
+    // يعتمد على وقت الانتهاء لا على العدّ، فيبقى صحيحًا حتى لو أُغلقت الصفحة.
+    const timerKey = () => `hive-timer-v1:${state.user.id}`;
+    let pendingSessions = [];
+    function studyWeekStart() {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+      return date;
+    }
+    function saveTimer() {
+      try { localStorage.setItem(timerKey(), JSON.stringify({ timer: state.timer, setup: state.timerSetup, pending: pendingSessions })); }
+      catch (error) { console.warn("Could not save the study timer.", error); }
+    }
+    function loadTimer() {
+      state.timer = null; pendingSessions = [];
+      try {
+        const saved = JSON.parse(localStorage.getItem(timerKey()) || "null");
+        if (!saved) return;
+        state.timer = saved.timer || null;
+        state.timerSetup = { ...state.timerSetup, ...saved.setup };
+        pendingSessions = saved.pending || [];
+      } catch (error) { console.warn("Could not load the study timer.", error); }
+    }
+    const timerLeft = () => Math.max(0, state.timer.paused ?? state.timer.endsAt - Date.now());
+    function clockText() {
+      const seconds = Math.ceil(timerLeft() / 1000);
+      return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    }
+    function durationLabel(minutes) {
+      const hours = Math.floor(minutes / 60), rest = minutes % 60;
+      const parts = [];
+      if (hours) parts.push(countLabel(hours, "ساعة", "ساعتان", "ساعات", "ساعة"));
+      if (rest || !hours) parts.push(rest ? countLabel(rest, "دقيقة", "دقيقتان", "دقائق", "دقيقة") : "0 دقيقة");
+      return parts.join(" و");
+    }
+    function studiedMinutes() {
+      const week = studyWeekStart(), today = localDay(), bySubject = {};
+      const result = { today: 0, week: 0, bySubject };
+      const known = new Set(state.sessions.map(session => session.id));
+      for (const session of [...state.sessions, ...pendingSessions.filter(item => !known.has(item.id))]) {
+        const date = new Date(session.ended_at);
+        if (date < week) continue;
+        result.week += session.minutes;
+        if (localDay(date) === today) result.today += session.minutes;
+        bySubject[session.subject_id || ""] = (bySubject[session.subject_id || ""] || 0) + session.minutes;
+      }
+      return result;
+    }
+    // تبقى الجلسة محفوظة في الجهاز حتى تصل إلى الحساب.
+    let sendingSessions = false;
+    async function sendSessions() {
+      if (sendingSessions || !pendingSessions.length || !state.user) return;
+      sendingSessions = true;
+      const userId = state.user.id;
+      try {
+        for (const session of [...pendingSessions]) {
+          const known = state.subjects.some(subject => subject.id === session.subject_id);
+          const row = { ...session, user_id: userId, subject_id: known ? session.subject_id : null };
+          const { error } = await supabase.from("study_sessions").upsert(row, { onConflict: "id", ignoreDuplicates: true });
+          if (error) throw error;
+          if (state.user?.id !== userId) return;
+          pendingSessions = pendingSessions.filter(item => item.id !== session.id);
+          if (!state.sessions.some(item => item.id === row.id)) state.sessions.push(row);
+          saveTimer();
+        }
+      } catch (error) { console.warn("Study session will be sent later.", error); }
+      finally { sendingSessions = false; }
+    }
+    function recordStudy(minutes, endedAt) {
+      if (minutes < 1) return;
+      pendingSessions.push({ id: state.timer.id, subject_id: state.timer.subjectId || null, minutes, ended_at: new Date(endedAt).toISOString() });
+    }
+    function startFocus() {
+      const { subject, focus, rest } = state.timerSetup;
+      state.timer = { id: crypto.randomUUID(), phase: "focus", subjectId: subject, focus, rest, endsAt: Date.now() + focus * 60000, paused: null };
+      saveTimer();
+    }
+    function alertPhase(message) {
+      notify(message, "success");
+      navigator.vibrate?.([250, 120, 250]);
+      try {
+        const audio = alertPhase.audio;
+        if (audio) [0, .35].forEach(delay => {
+          const tone = audio.createOscillator(), volume = audio.createGain();
+          tone.frequency.value = 660; volume.gain.value = .12;
+          tone.connect(volume).connect(audio.destination);
+          tone.start(audio.currentTime + delay); tone.stop(audio.currentTime + delay + .22);
+        });
+      } catch (error) { console.warn(error); }
+    }
+    // ينقل المؤقت من المذاكرة إلى الراحة ثم يوقفه، حتى لو فاتت المرحلتان والصفحة مغلقة.
+    function advanceTimer() {
+      const timer = state.timer;
+      if (!timer || timer.paused != null || Date.now() < timer.endsAt) return false;
+      let message = "انتهت الراحة. جاهز لجلسة جديدة؟";
+      if (timer.phase === "focus") {
+        recordStudy(timer.focus, timer.endsAt);
+        message = `أحسنت! سُجّلت ${durationLabel(timer.focus)}.`;
+        if (timer.rest) {
+          state.timer = { ...timer, phase: "rest", endsAt: timer.endsAt + timer.rest * 60000 };
+          if (Date.now() >= state.timer.endsAt) state.timer = null; else message += " خذ راحة الآن.";
+        } else state.timer = null;
+      } else state.timer = null;
+      saveTimer();
+      void sendSessions();
+      alertPhase(message);
+      return true;
+    }
+    function tickTimer() {
+      if (!state.user || !state.timer) return;
+      if (advanceTimer()) {
+        if ([TIMER, "الرئيسية"].includes(state.tab)) render();
+        else if (!state.timer) document.querySelector(".timer-chip")?.remove();
+      }
+      if (!state.timer) return;
+      document.querySelectorAll("[data-clock]").forEach(element => { element.textContent = clockText(); });
+      document.querySelector(".clock")?.style.setProperty("--part", `${timerPart()}%`);
+    }
+    const timerPart = () => 100 - timerLeft() / ((state.timer.phase === "focus" ? state.timer.focus : state.timer.rest) * 600);
+    setInterval(tickTimer, 500);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { tickTimer(); void sendSessions(); } });
+    addEventListener("online", () => void sendSessions());
+    function timerView() {
+      const { timer, timerSetup } = state, studied = studiedMinutes();
+      const choice = (name, values, selected) => `<div class="segment" style="margin:0">${values.map(value => `<button data-${name}="${value}" aria-pressed="${value === selected}" class="${value === selected ? "active" : ""}">${value || "بدون"}</button>`).join("")}</div>`;
+      const subjects = Object.entries(studied.bySubject).sort((a, b) => b[1] - a[1]);
+      return `${timer ? `<section class="card" style="text-align:center"><h2>${timer.phase === "focus" ? "وقت المذاكرة" : "وقت الراحة"}</h2>
+          <p class="muted" style="margin:0">${esc(timer.phase === "focus" ? subjectName(timer.subjectId) || "مذاكرة عامة" : "خذ نفسًا وارجع بنشاط")}</p>
+          <div class="clock" style="--part:${timerPart()}%"><strong data-clock>${clockText()}</strong>${timer.paused != null ? `<span class="muted small">متوقف</span>` : ""}</div>
+          <div class="actions" style="justify-content:center">${timer.phase === "focus"
+            ? `<button class="btn" id="pauseTimer">${timer.paused != null ? "متابعة" : "إيقاف مؤقت"}</button><button class="btn ghost" id="stopTimer">إنهاء</button>`
+            : `<button class="btn" id="skipRest">تخطَّ الراحة</button>`}</div></section>`
+        : `<section class="card"><h2>مؤقت المذاكرة</h2>
+          <label class="field">المادة<select id="timerSubject"><option value="">مذاكرة عامة</option>${state.subjects.map(subject => `<option value="${subject.id}" ${timerSetup.subject === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("")}</select></label>
+          <div class="field">المذاكرة (دقيقة)${choice("focus", [15, 25, 45, 60], timerSetup.focus)}</div>
+          <div class="field">الراحة (دقيقة)${choice("rest", [0, 5, 10, 15], timerSetup.rest)}</div>
+          <button class="btn full" id="startTimer">ابدأ المذاكرة</button></section>`}
+        <section class="card"><h3>وقت مذاكرتي</h3><div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat">اليوم<strong style="font-size:1.1rem">${durationLabel(studied.today)}</strong></div><div class="stat">هذا الأسبوع<strong style="font-size:1.1rem">${durationLabel(studied.week)}</strong></div></div>
+          ${subjects.map(([id, minutes]) => `<div class="item"><div class="row"><span>${esc(subjectName(id) || "مذاكرة عامة")}</span><span class="muted small">${durationLabel(minutes)}</span></div>${progressBar({ done: minutes, total: studied.week })}</div>`).join("")}</section>`;
+    }
+    function bindTimer() {
+      const save = () => { saveTimer(); render(); };
+      document.getElementById("timerSubject")?.addEventListener("change", event => { state.timerSetup.subject = event.target.value; save(); });
+      document.querySelectorAll("[data-focus]").forEach(button => button.onclick = () => { state.timerSetup.focus = Number(button.dataset.focus); save(); });
+      document.querySelectorAll("[data-rest]").forEach(button => button.onclick = () => { state.timerSetup.rest = Number(button.dataset.rest); save(); });
+      on("startTimer", () => {
+        // المتصفح لا يسمح بالصوت إلا إذا بدأ من ضغطة المستخدم.
+        try { alertPhase.audio ??= new AudioContext(); void alertPhase.audio.resume(); } catch (error) { console.warn(error); }
+        startFocus(); render(); scrollTo(0, 0);
+      });
+      on("pauseTimer", () => {
+        const timer = state.timer;
+        if (advanceTimer()) return render();
+        if (timer.paused != null) { timer.endsAt = Date.now() + timer.paused; timer.paused = null; } else timer.paused = timerLeft();
+        save();
+      });
+      on("stopTimer", () => {
+        const minutes = Math.floor((state.timer.focus * 60000 - timerLeft()) / 60000);
+        if (!confirm(minutes ? `هل تريد إنهاء الجلسة؟ سيُحفظ ${durationLabel(minutes)}.` : "مرّ أقل من دقيقة، فلن تُحفظ الجلسة. هل تريد إنهاءها؟")) return;
+        if (!state.timer || state.timer.phase !== "focus") return render();
+        recordStudy(minutes, Date.now());
+        state.timer = null;
+        save();
+        void sendSessions();
+      });
+      on("skipRest", () => { state.timer = null; save(); });
     }
 
     function quizView() {
@@ -1168,6 +1439,8 @@
       let content = "";
       if (state.tab === "الرئيسية") content = homeView();
       if (state.tab === "المواد") content = subjectsView();
+      if (state.tab === TASKS) content = tasksView();
+      if (state.tab === TIMER) content = timerView();
       if (state.tab === FLASH) content = flashcardsView();
       if (state.tab === "المزيد") content = moreView();
       if (state.tab === "بنك الأسئلة") content = bankView();
@@ -1263,6 +1536,8 @@
       bindMembers();
       bindSubjects();
       bindFlashcards();
+      bindTasks();
+      bindTimer();
       document.getElementById("quizSubject")?.addEventListener("change", event => { state.quizSetup.subject = event.target.value; render(); });
       document.querySelectorAll("[data-quiz-kind]").forEach(button => button.onclick = () => { state.quizSetup.kind = button.dataset.quizKind; render(); });
       document.querySelectorAll("[data-quiz-count]").forEach(button => button.onclick = () => { state.quizSetup.count = Number(button.dataset.quizCount); render(); });
@@ -1417,10 +1692,14 @@
       if (!isNewUser) {
         // تحديث هادئ عند العودة للتطبيق، فقط في الصفحات التي لا كتابة فيها.
         if (["الرئيسية", "النقاط الأسبوعية", "أراجعها"].includes(state.tab)) await loadAndRender();
+        void sendSessions();
         return;
       }
       restoreSession();
+      loadTimer();
       await loadAndRender();
+      tickTimer();
+      await sendSessions();
     }
 
     if (supabase) {
@@ -1429,7 +1708,7 @@
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.deckId = null; state.study = null; state.builder = null;
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
