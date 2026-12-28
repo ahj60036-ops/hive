@@ -41,6 +41,7 @@
     p { line-height: 1.7; }
     .muted { color: var(--muted); }
     .small { font-size: .88rem; }
+    [hidden] { display: none !important; }
     .field { display: grid; gap: 7px; margin: 14px 0; }
     input, select, textarea { width: 100%; border: 1px solid var(--line); background: var(--control); border-radius: 13px; padding: 12px 13px; color: var(--ink); }
     textarea { min-height: 88px; resize: vertical; }
@@ -55,10 +56,26 @@
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 4px 0 22px; }
     .topbar .brand-icon { width: 43px; height: 43px; }
     .welcome { font-size: .9rem; color: var(--muted); }
-    .nav { display: flex; gap: 7px; overflow-x: auto; padding: 5px; margin-bottom: 17px; scrollbar-width: none; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-    .nav::-webkit-scrollbar { display: none; }
-    .nav button { white-space: nowrap; border: 0; background: transparent; color: var(--muted); border-radius: 12px; padding: 10px 13px; }
+    .nav { display: flex; gap: 3px; padding: 5px; margin-bottom: 17px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+    .nav button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 3px; white-space: nowrap; border: 0; background: transparent; color: var(--muted); border-radius: 12px; padding: 7px 2px; font-size: .8rem; }
     .nav button.active { color: var(--primary); background: var(--primary-soft); font-weight: 750; }
+    :root[data-theme="dark"] .nav button.active { color: color-mix(in srgb, var(--primary) 60%, #fff); }
+    .nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+    .page-head { margin: 0 4px 14px; }
+    .page-head h2 { margin: 0; }
+    .segment { display: flex; gap: 5px; padding: 5px; margin-bottom: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 15px; }
+    .segment button { flex: 1; border: 0; border-radius: 11px; padding: 9px; background: transparent; color: var(--muted); }
+    .segment button.active { background: var(--primary); color: #fff; font-weight: 700; }
+    .subject-card { display: block; width: 100%; text-align: start; color: var(--ink); }
+    .subject-card h3 { margin: 0; }
+    .bar { display: block; height: 8px; border-radius: 9px; background: var(--surface); overflow: hidden; margin: 12px 0 0; }
+    .bar i { display: block; height: 100%; border-radius: 9px; background: var(--primary); }
+    .lesson { display: flex; align-items: center; gap: 8px; }
+    .lesson-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 0; border: 0; background: none; color: var(--ink); text-align: start; }
+    .check { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--line); border-radius: 9px; color: #fff; font-size: .9rem; }
+    .lesson-check[aria-checked="true"] { color: var(--muted); }
+    .lesson-check[aria-checked="true"] .check { background: var(--primary); border-color: var(--primary); }
+    .menu-item { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; font-weight: 700; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
     .card { padding: 21px; margin-bottom: 15px; }
     .hero { background: linear-gradient(125deg, var(--primary-soft), var(--card) 70%); }
@@ -103,7 +120,6 @@
       .card { padding: 17px; border-radius: 19px; } .login-card { padding: 22px; }
       .topbar { margin: 0 2px 17px; }
       .nav { position: fixed; z-index: 4; bottom: max(10px, env(safe-area-inset-bottom)); inset-inline: 10px; margin: 0 auto; max-width: 630px; padding: 6px; box-shadow: 0 6px 24px rgba(20,20,40,.12); }
-      .nav button { flex: 1 0 auto; padding: 10px 11px; font-size: .86rem; }
       .settings-row { align-items: flex-start; flex-direction: column; gap: 7px; }
       .settings-control { width: 100%; }
       #status { bottom: 84px; }
@@ -123,14 +139,13 @@
     // ألصق هنا رابط المشروع ومفتاح publishable من إعدادات Supabase.
     const SUPABASE_URL = "https://ybxeiwqosoreeouufpje.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_57cf1XR1NE4vFnaWUhWdvg_JpqPYx6m";
-    const SUBJECTS = ["رياضيات", "فيزياء", "كيمياء", "أحياء", "لغة عربية", "لغة إنجليزية"];
     const configured = SUPABASE_URL.startsWith("https://") &&
       !SUPABASE_URL.includes("ضع-") && !SUPABASE_PUBLISHABLE_KEY.includes("ضع-");
     const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
     const SETTINGS_KEY = "hive-settings-v1";
     const SESSION_KEY = "hive-session-v1";
     const DRAFTS_KEY = "hive-drafts-v1";
-    const DEFAULT_SETTINGS = { darkMode: true, themeChosen: false, themeColor: "#6d5ce8", fontSize: 16, timerMinutes: 0 };
+    const DEFAULT_SETTINGS = { darkMode: true, themeChosen: false, themeColor: "#6d5ce8", fontSize: 16, timerMinutes: 0, term: 1 };
     function loadSettings() {
       try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -141,6 +156,7 @@
           themeChosen: Boolean(saved.themeChosen),
           themeColor: colors.includes(saved.themeColor) ? saved.themeColor : DEFAULT_SETTINGS.themeColor,
           fontSize: [14, 16, 18, 20].includes(Number(saved.fontSize)) ? Number(saved.fontSize) : DEFAULT_SETTINGS.fontSize,
+          term: Number(saved.term) === 2 ? 2 : 1,
           timerMinutes: [0, 5, 10, 15, 20].includes(Number(saved.timerMinutes)) ? Number(saved.timerMinutes) : DEFAULT_SETTINGS.timerMinutes
         };
       } catch (error) {
@@ -148,10 +164,11 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
+    const busyLessons = new Set();
 
     function applySettings() {
       document.documentElement.dataset.theme = state.settings.darkMode ? "dark" : "light";
@@ -172,7 +189,7 @@
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, editingQuestion: state.editingQuestion,
+          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
@@ -192,6 +209,7 @@
         const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
         if (!saved || saved.userId !== state.user.id) return;
         state.tab = saved.tab || state.tab;
+        state.subjectId = saved.subjectId || null;
         state.editingQuestion = saved.editingQuestion || null;
         if (saved.quiz?.submitting) {
           // لا نعرف هل وصلت النتيجة، فلا نعيد إرسالها حتى لا تُحسب النقاط مرتين.
@@ -202,8 +220,8 @@
       } catch (error) { console.warn("Could not restore Hive session.", error); }
     }
     function clearSession() {
-      state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية";
-      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null;
+      state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
@@ -274,14 +292,18 @@
       return true;
     }
     async function refreshData() {
-      const [questions, exams, scores, reviews, profile] = await Promise.all([
+      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("exams").select("*").order("exam_at", { ascending: true }),
         supabase.from("weekly_scores").select("*").eq("week_start", weekStart()).order("points", { ascending: false }),
         supabase.from("review_questions").select("question_id").eq("user_id", state.user.id),
-        supabase.from("profiles").select("display_name").eq("id", state.user.id).maybeSingle()
+        supabase.from("profiles").select("display_name").eq("id", state.user.id).maybeSingle(),
+        supabase.from("subjects").select("id,name,terms,position").order("position", { ascending: true }),
+        supabase.from("units").select("id,subject_id,term,name,position").order("position", { ascending: true }),
+        supabase.from("lessons").select("id,unit_id,name,position").order("position", { ascending: true }),
+        supabase.from("lesson_progress").select("lesson_id").eq("user_id", state.user.id)
       ]);
-      for (const result of [questions, exams, scores, reviews, profile]) {
+      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress]) {
         if (result.error) throw result.error;
       }
       state.questions = questions.data;
@@ -289,6 +311,13 @@
       state.scores = scores.data;
       state.reviews = reviews.data.map(row => row.question_id);
       state.profile = profile.data;
+      state.subjects = subjects.data;
+      state.units = units.data;
+      state.lessons = lessons.data;
+      state.done = new Set(progress.data.map(row => row.lesson_id));
+      if (state.subjectId && !currentSubject()) { state.subjectId = null; state.managing = false; }
+      if (state.filter && !state.subjects.some(subject => subject.name === state.filter)) state.filter = "";
+      if (state.lessonFilter && !state.lessons.some(lesson => lesson.id === state.lessonFilter)) state.lessonFilter = "";
       const questionIds = new Set(state.questions.map(question => question.id));
       if (state.editingQuestion && !questionIds.has(state.editingQuestion)) {
         delete state.drafts[state.editingQuestion];
@@ -413,27 +442,240 @@
     readCodeFromLink();
     addEventListener("hashchange", () => { readCodeFromLink(); if (!state.user) authView(); });
 
+    const NAV = [
+      ["الرئيسية", "الرئيسية", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
+      ["المواد", "المواد", "M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"],
+      ["بنك الأسئلة", "الأسئلة", "M5 4h14v16H5zM9 9h6M9 13h6"],
+      ["اختبار سريع", "اختبار", "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z"],
+      ["المزيد", "المزيد", "M5 7h14M5 12h14M5 17h14"]
+    ];
+    function openTab(tab) {
+      if (tab === "المواد") { state.subjectId = null; state.managing = false; state.addingTo = null; }
+      state.tab = tab;
+      render();
+      scrollTo(0, 0);
+    }
     function shell(content) {
+      const active = NAV.some(([tab]) => tab === state.tab) ? state.tab : "المزيد";
       app.innerHTML = `<main class="wrap">
         <header class="topbar"><div class="brand"><img class="brand-icon" src="icons/icon.svg" alt="">
           <div><h1>Hive</h1><div class="welcome">مرحبًا، ${esc(displayName(state.profile, state.user.email))}</div></div>
-        </div><button class="btn ghost" id="logoutBtn">خروج</button></header>
-        <nav class="nav">${["الرئيسية", "بنك الأسئلة", "اختبار سريع", "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"].map(name =>
-          `<button data-tab="${esc(name)}" class="${state.tab === name ? "active" : ""}">${esc(name)}</button>`).join("")}</nav>
+        </div></header>
+        <nav class="nav">${NAV.map(([tab, label, icon]) =>
+          `<button data-tab="${tab}" class="${active === tab ? "active" : ""}" ${active === tab ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${label}</button>`).join("")}</nav>
         ${content}
       </main>`;
-      const nav = document.querySelector(".nav");
-      const active = nav.querySelector(".active");
-      if (active) {
-        const navBox = nav.getBoundingClientRect(), activeBox = active.getBoundingClientRect();
-        nav.scrollLeft += (activeBox.left + activeBox.width / 2) - (navBox.left + navBox.width / 2);
-      }
-      document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => { state.tab = button.dataset.tab; render(); });
-      document.getElementById("logoutBtn").onclick = async () => {
+      document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => openTab(button.dataset.tab));
+      document.getElementById("logoutBtn")?.addEventListener("click", async () => {
         const { error } = await supabase.auth.signOut();
         if (error) showError(error);
         clearSession(); state.user = null; authView();
-      };
+      });
+    }
+
+    function moreView() {
+      const pages = ["مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
+      return `<div class="page-head"><h2>المزيد</h2></div><section class="card">
+        ${pages.map(page => `<button class="item row menu-item" data-tab="${page}">${page}<span class="muted" aria-hidden="true">‹</span></button>`).join("")}
+        <button class="item row menu-item" id="logoutBtn" style="color:var(--red)">خروج</button></section>`;
+    }
+
+    // ===== المواد والوحدات والدروس =====
+    const TERMS = { 1: "الفصل الأول", 2: "الفصل الثاني" };
+    const currentSubject = () => state.subjects.find(subject => subject.id === state.subjectId);
+    const unitsOf = (subjectId, term) => state.units.filter(unit => unit.subject_id === subjectId && (!term || unit.term === term));
+    const lessonsOf = unitId => state.lessons.filter(lesson => lesson.unit_id === unitId);
+    function countLabel(count, one, two, few, many) {
+      if (count === 1) return one;
+      if (count === 2) return two;
+      return `${count} ${count <= 10 ? few : many}`;
+    }
+    const questionsLabel = count => countLabel(count, "سؤال واحد", "سؤالان", "أسئلة", "سؤالًا");
+    function progressOf(units) {
+      const lessons = units.flatMap(unit => lessonsOf(unit.id));
+      return { total: lessons.length, done: lessons.filter(lesson => state.done.has(lesson.id)).length };
+    }
+    const progressBar = ({ done, total }) => `<span class="bar"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span>`;
+    const termSwitch = terms => `<div class="segment">${terms.map(term => `<button data-term="${term}" class="${state.settings.term === term ? "active" : ""}">${TERMS[term]}</button>`).join("")}</div>`;
+    const subjectOptions = selected => state.subjects.map(subject => `<option ${selected === subject.name ? "selected" : ""}>${esc(subject.name)}</option>`).join("");
+    function lessonOptions(subjectName, selected) {
+      const subject = state.subjects.find(item => item.name === subjectName);
+      if (!subject) return "";
+      return unitsOf(subject.id).sort((a, b) => a.term - b.term || a.position - b.position).map(unit =>
+        `<optgroup label="${esc(`${TERMS[unit.term]} — ${unit.name}`)}">${lessonsOf(unit.id).map(lesson => `<option value="${lesson.id}" ${selected === lesson.id ? "selected" : ""}>${esc(lesson.name)}</option>`).join("")}</optgroup>`).join("");
+    }
+
+    function subjectsView() {
+      const subject = currentSubject();
+      if (subject) return subjectView(subject);
+      const term = state.settings.term;
+      const subjects = state.subjects.filter(item => item.terms.includes(term));
+      return `<div class="page-head row"><h2>المواد</h2>${state.isAdmin ? `<button class="btn ${state.managing ? "ghost" : "secondary"} small" id="manageToggle">${state.managing ? "إغلاق" : "+ مادة"}</button>` : ""}</div>
+        ${state.managing ? subjectFormView() : ""}
+        ${termSwitch([1, 2])}
+        ${subjects.length ? subjects.map(item => {
+          const units = unitsOf(item.id, term), progress = progressOf(units);
+          return `<button class="card subject-card" data-subject="${item.id}"><span class="row"><h3>${esc(item.name)}</h3>
+            <span class="muted small">${progress.total ? `أنهيت ${progress.done} من ${progress.total}` : "لا دروس بعد"}</span></span>${progressBar(progress)}</button>`;
+        }).join("") : `<section class="card"><div class="empty">لا توجد مواد في هذا الفصل.</div></section>`}`;
+    }
+
+    function subjectFormView(subject) {
+      const terms = subject ? subject.terms.join() : "1,2";
+      return `<section class="card"><h3>${subject ? "بيانات المادة" : "مادة جديدة"}</h3><form id="subjectForm">
+        <label class="field">اسم المادة<input name="name" required maxlength="60" value="${esc(subject?.name)}"></label>
+        <label class="field">تُدرّس في<select name="terms">${[["1,2", "الفصلين الأول والثاني"], ["1", "الفصل الأول فقط"], ["2", "الفصل الثاني فقط"]].map(([value, label]) => `<option value="${value}" ${terms === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+        <div class="actions"><button class="btn" type="submit">حفظ</button>${subject ? `<button class="btn danger" type="button" id="deleteSubject">حذف المادة</button>` : ""}</div></form></section>`;
+    }
+
+    function subjectView(subject) {
+      const term = subject.terms.includes(state.settings.term) ? state.settings.term : subject.terms[0];
+      const units = unitsOf(subject.id, term);
+      const managing = state.isAdmin && state.managing;
+      const questionCount = state.questions.filter(question => question.subject === subject.name).length;
+      return `<div class="page-head"><button class="link small" id="backToSubjects">› كل المواد</button>
+          <div class="row"><h2>${esc(subject.name)}</h2>${state.isAdmin ? `<button class="btn ${managing ? "" : "ghost"} small" id="manageToggle">${managing ? "تم" : "تعديل"}</button>` : ""}</div></div>
+        ${managing ? subjectFormView(subject) : ""}
+        ${subject.terms.length > 1 ? termSwitch(subject.terms) : `<p class="muted small page-head">${TERMS[term]}</p>`}
+        ${units.map(unit => {
+          const lessons = lessonsOf(unit.id), progress = progressOf([unit]);
+          return `<section class="card"><div class="row"><h3 style="margin:0">${esc(unit.name)}</h3>${managing
+            ? `<div class="actions"><button class="btn ghost small" data-rename="units:${unit.id}">تسمية</button><button class="btn danger small" data-remove="units:${unit.id}">حذف</button></div>`
+            : `<span class="pill">${progress.done} من ${progress.total}</span>`}</div>
+            ${lessons.map(lesson => lessonRow(lesson, managing)).join("") || `<div class="empty">لا توجد دروس في هذه الوحدة.</div>`}
+            ${managing ? `<button class="btn secondary small" data-add-lessons="${unit.id}" style="margin-top:12px">+ دروس لهذه الوحدة</button>` : ""}</section>`;
+        }).join("")}
+        ${units.length || managing ? "" : `<section class="card"><div class="empty">لم تُضف وحدات ${TERMS[term]} بعد.${state.isAdmin ? " اضغط «تعديل» لإضافتها." : ""}</div></section>`}
+        ${managing ? unitFormView(term) : `<button class="btn secondary full" data-questions-of="">أسئلة المادة (${questionCount})</button>`}`;
+    }
+
+    function lessonRow(lesson, managing) {
+      if (managing) return `<div class="item row"><span>${esc(lesson.name)}</span><div class="actions" style="flex-wrap:nowrap"><button class="btn ghost small" data-rename="lessons:${lesson.id}">تسمية</button><button class="btn danger small" data-remove="lessons:${lesson.id}">حذف</button></div></div>`;
+      const done = state.done.has(lesson.id);
+      const count = state.questions.filter(question => question.lesson_id === lesson.id).length;
+      return `<div class="item lesson"><button class="lesson-check" role="checkbox" aria-checked="${done}" data-lesson="${lesson.id}"><span class="check">${done ? "✓" : ""}</span><span>${esc(lesson.name)}</span></button>
+        ${count ? `<button class="link small" data-questions-of="${lesson.id}">${questionsLabel(count)}</button>` : ""}</div>`;
+    }
+
+    function unitFormView(term) {
+      const unit = state.units.find(item => item.id === state.addingTo);
+      return `<section class="card" id="unitCard"><h3>${unit ? `دروس جديدة في: ${esc(unit.name)}` : `وحدة جديدة في ${TERMS[term]}`}</h3><form id="unitForm">
+        ${unit ? "" : `<label class="field">اسم الوحدة<input name="name" required maxlength="120"></label>`}
+        <label class="field">الدروس (كل درس في سطر)<textarea name="lessons" ${unit ? "required" : ""} style="min-height:150px" placeholder="الدرس الأول&#10;الدرس الثاني"></textarea></label>
+        <p class="muted small">يمكنك لصق قائمة جاهزة دفعة واحدة.</p>
+        <div class="actions"><button class="btn" type="submit">حفظ</button>${unit ? `<button class="btn ghost" type="button" id="cancelLessons">إلغاء</button>` : ""}</div></form></section>`;
+    }
+
+    async function toggleLesson(id) {
+      if (busyLessons.has(id)) return;
+      busyLessons.add(id);
+      const wasDone = state.done.has(id);
+      const set = done => { if (done) state.done.add(id); else state.done.delete(id); if (state.tab === "المواد") render(); };
+      set(!wasDone);
+      try {
+        const table = supabase.from("lesson_progress");
+        const { error } = wasDone
+          ? await table.delete().eq("lesson_id", id).eq("user_id", state.user.id)
+          : await table.upsert({ user_id: state.user.id, lesson_id: id }, { onConflict: "user_id,lesson_id", ignoreDuplicates: true });
+        if (error) throw error;
+      } catch (error) { set(wasDone); showError(error); }
+      finally { busyLessons.delete(id); }
+    }
+    // رسائل مفهومة بدل أخطاء قاعدة البيانات.
+    function subjectError(error) {
+      if (error.code === "23505") return new Error("توجد مادة بهذا الاسم.");
+      if (["23503", "23001"].includes(error.code)) return new Error("لا يمكن حذف مادة فيها أسئلة أو مواعيد اختبارات. انقلها أو احذفها أولًا.");
+      return error;
+    }
+    async function saveChange(request, message) {
+      const { data, error } = await request;
+      if (error) throw subjectError(error);
+      if (Array.isArray(data) && !data.length) throw new Error("لم يُحفظ التغيير. هذه الصفحة للمشرف فقط.");
+      await loadAndRender();
+      notify(message);
+    }
+
+    function bindSubjects() {
+      const subject = currentSubject();
+      document.querySelectorAll("[data-subject]").forEach(button => button.onclick = () => {
+        state.subjectId = button.dataset.subject; state.managing = false; state.addingTo = null; render(); scrollTo(0, 0);
+      });
+      document.querySelectorAll("[data-term]").forEach(button => button.onclick = () => {
+        state.settings.term = Number(button.dataset.term); state.addingTo = null; applySettings(); render();
+      });
+      document.querySelectorAll("[data-lesson]").forEach(button => button.onclick = () => void toggleLesson(button.dataset.lesson));
+      document.querySelectorAll("[data-questions-of]").forEach(button => button.onclick = () => {
+        state.search = ""; state.filter = subject.name; state.lessonFilter = button.dataset.questionsOf; openTab("بنك الأسئلة");
+      });
+      document.getElementById("backToSubjects")?.addEventListener("click", () => openTab("المواد"));
+      document.getElementById("manageToggle")?.addEventListener("click", () => { state.managing = !state.managing; state.addingTo = null; render(); });
+
+      const subjectForm = document.getElementById("subjectForm");
+      subjectForm?.addEventListener("submit", event => {
+        event.preventDefault();
+        const row = { name: subjectForm.elements.name.value.trim(), terms: subjectForm.elements.terms.value.split(",").map(Number) };
+        void submitOnce(subjectForm, async () => {
+          if (subject) {
+            if (unitsOf(subject.id).some(unit => !row.terms.includes(unit.term))) throw new Error("في الفصل الآخر وحدات لهذه المادة. احذفها أولًا أو أبقِ المادة في الفصلين.");
+            await saveChange(supabase.from("subjects").update(row).eq("id", subject.id).select("id"), "حُفظت المادة.");
+          } else {
+            const position = Math.max(0, ...state.subjects.map(item => item.position)) + 1;
+            await saveChange(supabase.from("subjects").insert({ ...row, position }).select("id"), "أُضيفت المادة.");
+          }
+        });
+      });
+      document.getElementById("deleteSubject")?.addEventListener("click", async () => {
+        const total = progressOf(unitsOf(subject.id)).total;
+        if (!confirm(`هل تريد حذف مادة ${subject.name}؟${total ? ` سيُحذف معها ${countLabel(total, "درس واحد", "درسان", "دروس", "درسًا")} وإنجاز الأعضاء فيها.` : ""}`)) return;
+        try { await saveChange(supabase.from("subjects").delete().eq("id", subject.id).select("id"), "حُذفت المادة."); }
+        catch (error) { showError(error); }
+      });
+
+      const unitForm = document.getElementById("unitForm");
+      const draftKey = `unit-${state.addingTo || state.subjectId}`;
+      bindDraft(unitForm, draftKey);
+      unitForm?.addEventListener("submit", event => {
+        event.preventDefault();
+        const lessons = unitForm.elements.lessons.value.split("\n").map(name => name.trim()).filter(Boolean);
+        const tooLong = lessons.find(name => name.length > 120);
+        const term = subject.terms.includes(state.settings.term) ? state.settings.term : subject.terms[0];
+        void submitOnce(unitForm, async () => {
+          if (tooLong) throw new Error(`اسم الدرس طويل جدًا: ${tooLong.slice(0, 40)}…`);
+          const { error } = state.addingTo
+            ? await supabase.rpc("add_lessons", { p_unit: state.addingTo, p_lessons: lessons })
+            : await supabase.rpc("add_unit", { p_subject: subject.id, p_term: term, p_name: unitForm.elements.name.value.trim(), p_lessons: lessons });
+          if (error) throw error;
+          delete state.drafts[draftKey];
+          saveDrafts();
+          state.addingTo = null;
+          await loadAndRender();
+          notify(lessons.length ? `أُضيف ${countLabel(lessons.length, "درس واحد", "درسان", "دروس", "درسًا")}.` : "أُضيفت الوحدة.");
+        });
+      });
+      document.querySelectorAll("[data-add-lessons]").forEach(button => button.onclick = () => {
+        state.addingTo = button.dataset.addLessons; render();
+        document.getElementById("unitCard").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      document.getElementById("cancelLessons")?.addEventListener("click", () => {
+        delete state.drafts[draftKey]; saveDrafts(); state.addingTo = null; render();
+      });
+      document.querySelectorAll("[data-rename]").forEach(button => button.onclick = async () => {
+        const [table, id] = button.dataset.rename.split(":");
+        const current = state[table].find(item => item.id === id).name;
+        const name = prompt("الاسم الجديد:", current)?.trim();
+        if (!name || name === current) return;
+        if (name.length > 120) return notify("الاسم طويل جدًا.", "error");
+        try { await saveChange(supabase.from(table).update({ name }).eq("id", id).select("id"), "تم تغيير الاسم."); }
+        catch (error) { showError(error); }
+      });
+      document.querySelectorAll("[data-remove]").forEach(button => button.onclick = async () => {
+        const [table, id] = button.dataset.remove.split(":");
+        const item = state[table].find(entry => entry.id === id);
+        const what = table === "units" ? `الوحدة «${item.name}» وكل دروسها` : `الدرس «${item.name}»`;
+        if (!confirm(`هل تريد حذف ${what}؟ سيُحذف إنجاز الأعضاء فيها، وتبقى الأسئلة في المادة.`)) return;
+        try { await saveChange(supabase.from(table).delete().eq("id", id).select("id"), "تم الحذف."); }
+        catch (error) { showError(error); }
+      });
     }
 
     function homeView() {
@@ -457,7 +699,8 @@
       const edited = state.questions.find(question => question.id === state.editingQuestion);
       return `<section class="card"><h2>${edited ? "تعديل السؤال" : "أضف سؤالًا"}</h2>
         <form id="questionForm">
-          <label class="field">المادة<select name="subject" required>${SUBJECTS.map(subject => `<option ${edited?.subject === subject ? "selected" : ""}>${esc(subject)}</option>`).join("")}</select></label>
+          <label class="field">المادة<select name="subject" required>${subjectOptions(edited?.subject)}</select></label>
+          <label class="field" id="lessonField">الدرس (اختياري)<select name="lesson_id"></select></label>
           <label class="field">نص السؤال<textarea name="question_text" required maxlength="400">${esc(edited?.question_text)}</textarea></label>
           <div class="grid">${[0, 1, 2, 3].map(index => `<label class="field">الخيار ${["الأول", "الثاني", "الثالث", "الرابع"][index]}<input name="choice${index}" required maxlength="160" value="${esc(edited?.choices[index])}"></label>`).join("")}</div>
           <label class="field">الإجابة الصحيحة<select name="correct_index">${[0, 1, 2, 3].map(index => `<option value="${index}" ${edited?.correct_index === index ? "selected" : ""}>الخيار ${["الأول", "الثاني", "الثالث", "الرابع"][index]}</option>`).join("")}</select></label>
@@ -471,6 +714,7 @@
       const needle = state.search.trim().toLocaleLowerCase("ar");
       return state.questions.filter(question =>
         (!state.filter || question.subject === state.filter) &&
+        (!state.lessonFilter || question.lesson_id === state.lessonFilter) &&
         (!needle || `${question.question_text} ${question.subject} ${question.choices.join(" ")}`.toLocaleLowerCase("ar").includes(needle))
       );
     }
@@ -479,14 +723,15 @@
       const questions = filteredQuestions();
       return `<section class="card"><div class="row"><h2>بنك الأسئلة</h2><span class="pill" id="questionCount">${questions.length} سؤال</span></div>
         <label class="field">ابحث في الأسئلة<input id="questionSearch" type="search" value="${esc(state.search)}" placeholder="اكتب كلمة من السؤال أو الخيارات"></label>
-        <label class="field">تصفية حسب المادة<select id="subjectFilter"><option value="">كل المواد</option>${SUBJECTS.map(subject => `<option ${state.filter === subject ? "selected" : ""}>${esc(subject)}</option>`).join("")}</select></label>
+        <label class="field">تصفية حسب المادة<select id="subjectFilter"><option value="">كل المواد</option>${subjectOptions(state.filter)}</select></label>
+        <label class="field" id="lessonFilterField">تصفية حسب الدرس<select id="lessonFilter"></select></label>
         <div id="questionList">${questionListView(questions)}</div>
       </section>${questionFormView()}`;
     }
 
     function questionListView(questions) {
       return questions.length ? questions.map(question => `<article class="item">
-          <div class="row"><span class="pill">${esc(question.subject)}</span><span class="muted small">أضافه ${esc(question.author_name || "المجموعة")}</span></div>
+          <div class="row"><span class="pill">${esc(question.subject)}${lessonName(question)}</span><span class="muted small">أضافه ${esc(question.author_name || "المجموعة")}</span></div>
           <p><strong>${esc(question.question_text)}</strong></p>
           <ol>${question.choices.map((choice, index) => `<li>${esc(choice)}${index === question.correct_index ? " ✓" : ""}</li>`).join("")}</ol>
           <p class="notice success"><strong>الشرح:</strong> ${esc(question.explanation)}</p>
@@ -494,6 +739,16 @@
         </article>`).join("") : `<div class="empty">لا توجد نتائج مطابقة.</div>`;
     }
 
+    function lessonName(question) {
+      const lesson = state.lessons.find(item => item.id === question.lesson_id);
+      return lesson ? ` · ${esc(lesson.name)}` : "";
+    }
+    // قائمة الدروس تتبع المادة المختارة، وتختفي إذا لم تكن لها دروس.
+    function fillLessons(field, subjectName, selected, emptyLabel) {
+      const options = lessonOptions(subjectName, selected);
+      field.hidden = !options.includes("<option");
+      field.querySelector("select").innerHTML = `<option value="">${emptyLabel}</option>${options}`;
+    }
     // يحدّث النتائج فقط، فلا يُمس نموذج السؤال ولا لوحة المفاتيح أثناء الكتابة.
     function updateQuestionList() {
       const questions = filteredQuestions();
@@ -526,7 +781,7 @@
 
     function examsView() {
       return `<section class="card"><h2>مواعيد الاختبارات</h2><form id="examForm">
-        <div class="grid"><label class="field">المادة<select name="subject">${SUBJECTS.map(subject => `<option>${esc(subject)}</option>`).join("")}</select></label>
+        <div class="grid"><label class="field">المادة<select name="subject">${subjectOptions()}</select></label>
         <label class="field">اسم الاختبار<input name="title" required maxlength="100"></label></div>
         <label class="field">التاريخ والوقت<input name="exam_at" type="datetime-local" required></label>
         <button class="btn" type="submit">إضافة موعد مشترك</button></form></section>
@@ -668,6 +923,8 @@
       if (state.tab === "الأعضاء" && !state.isAdmin) state.tab = "الرئيسية";
       let content = "";
       if (state.tab === "الرئيسية") content = homeView();
+      if (state.tab === "المواد") content = subjectsView();
+      if (state.tab === "المزيد") content = moreView();
       if (state.tab === "بنك الأسئلة") content = bankView();
       if (state.tab === "اختبار سريع") content = quizView();
       if (state.tab === "مواعيد الاختبارات") content = examsView();
@@ -700,13 +957,28 @@
     function bindEvents() {
       if (quizInterval) clearInterval(quizInterval);
       quizInterval = null;
-      document.getElementById("goQuiz")?.addEventListener("click", () => { state.tab = "اختبار سريع"; render(); });
+      document.getElementById("goQuiz")?.addEventListener("click", () => openTab("اختبار سريع"));
       document.getElementById("questionSearch")?.addEventListener("input", event => {
         state.search = event.target.value;
         updateQuestionList();
       });
-      document.getElementById("subjectFilter")?.addEventListener("change", event => { state.filter = event.target.value; updateQuestionList(); });
-      bindDraft(document.getElementById("questionForm"), state.editingQuestion || "new");
+      document.getElementById("subjectFilter")?.addEventListener("change", event => { 
+        state.filter = event.target.value; state.lessonFilter = "";
+        fillLessons(document.getElementById("lessonFilterField"), state.filter, "", "كل الدروس");
+        updateQuestionList();
+      });
+      const lessonFilterField = document.getElementById("lessonFilterField");
+      if (lessonFilterField) fillLessons(lessonFilterField, state.filter, state.lessonFilter, "كل الدروس");
+      document.getElementById("lessonFilter")?.addEventListener("change", event => { state.lessonFilter = event.target.value; updateQuestionList(); });
+      const questionForm = document.getElementById("questionForm");
+      bindDraft(questionForm, state.editingQuestion || "new");
+      if (questionForm) {
+        const lessonField = document.getElementById("lessonField"), subjectSelect = questionForm.elements.subject;
+        const draft = state.drafts[state.editingQuestion || "new"];
+        const edited = state.questions.find(question => question.id === state.editingQuestion);
+        fillLessons(lessonField, subjectSelect.value, draft ? draft.lesson_id : edited?.lesson_id, "بدون درس");
+        subjectSelect.addEventListener("change", () => fillLessons(lessonField, subjectSelect.value, "", "بدون درس"));
+      }
       bindDraft(document.getElementById("examForm"), "exam");
       busyForms.forEach(id => document.querySelector(`#${id} [type="submit"]`)?.setAttribute("disabled", ""));
       document.getElementById("questionForm")?.addEventListener("submit", async event => {
@@ -714,6 +986,7 @@
         const form = event.currentTarget;
         const row = {
           subject: form.elements.subject.value,
+          lesson_id: form.elements.lesson_id.value || null,
           question_text: form.elements.question_text.value.trim(),
           choices: [0, 1, 2, 3].map(index => form.elements[`choice${index}`].value.trim()),
           correct_index: Number(form.elements.correct_index.value),
@@ -739,6 +1012,7 @@
       });
       bindQuestionButtons();
       bindMembers();
+      bindSubjects();
       document.getElementById("startQuiz")?.addEventListener("click", () => {
         const shuffled = [...state.questions].sort(() => Math.random() - 0.5).slice(0, 10);
         state.quiz = {
@@ -899,8 +1173,8 @@
         if (session?.user) setTimeout(() => void enterApp(session.user), 0);
         else {
           const wasSignedIn = Boolean(state.user);
-          state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية";
-          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null;
+          state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
