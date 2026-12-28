@@ -125,6 +125,7 @@
     const SIGNUPS_OPEN = false;
     const SETTINGS_KEY = "hive-settings-v1";
     const SESSION_KEY = "hive-session-v1";
+    const DRAFTS_KEY = "hive-drafts-v1";
     const DEFAULT_SETTINGS = { darkMode: true, themeChosen: false, themeColor: "#6d5ce8", fontSize: 16, timerMinutes: 0 };
     function loadSettings() {
       try {
@@ -162,23 +163,32 @@
     }
     applySettings();
 
-    // يحفظ المسودات والاختبار الجاري في هذا التبويب، حتى لا تضيع عند تحديث الصفحة.
+    // الاختبار الجاري يُحفظ في هذا التبويب فقط، أما المسودات فتُحفظ على الجهاز وتبقى حتى بعد إغلاق الصفحة.
     function saveSession() {
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, editingQuestion: state.editingQuestion, drafts: state.drafts,
+          userId: state.user.id, tab: state.tab, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
     }
+    function saveDrafts() {
+      if (!state.user) return;
+      try {
+        localStorage.setItem(DRAFTS_KEY, JSON.stringify({ userId: state.user.id, drafts: state.drafts }));
+      } catch (error) { console.warn("Could not save Hive drafts.", error); }
+    }
     function restoreSession() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY) || "null");
+        if (saved?.userId === state.user.id) state.drafts = saved.drafts || {};
+      } catch (error) { console.warn("Could not restore Hive drafts.", error); }
       try {
         const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
         if (!saved || saved.userId !== state.user.id) return;
         state.tab = saved.tab || state.tab;
         state.editingQuestion = saved.editingQuestion || null;
-        state.drafts = saved.drafts || {};
         if (saved.quiz?.submitting) {
           // لا نعرف هل وصلت النتيجة، فلا نعيد إرسالها حتى لا تُحسب النقاط مرتين.
           notify("أُغلقت الصفحة أثناء حفظ نتيجة الاختبار. راجع نقاطك قبل بدء اختبار جديد.", "error");
@@ -189,7 +199,7 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية";
-      try { sessionStorage.removeItem(SESSION_KEY); } catch (error) { console.warn(error); }
+      try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
       if (!form) return;
@@ -198,7 +208,7 @@
       }
       const keep = () => {
         state.drafts[key] = Object.fromEntries(new FormData(form));
-        saveSession();
+        saveDrafts();
       };
       // input فقط: حدث change يُطلق أيضًا عند إزالة النموذج بعد الحفظ فيعيد المسودة القديمة.
       form.addEventListener("input", keep);
@@ -277,6 +287,7 @@
       const questionIds = new Set(state.questions.map(question => question.id));
       if (state.editingQuestion && !questionIds.has(state.editingQuestion)) {
         delete state.drafts[state.editingQuestion];
+        saveDrafts();
         state.editingQuestion = null;
       }
       if (state.quiz && !state.quiz.submitted && !state.quiz.submitting && state.quiz.questions.some(question => !questionIds.has(question.id))) {
@@ -594,6 +605,7 @@
             : await supabase.from("questions").insert({ ...row, author_id: state.user.id }).select().single();
           if (result.error) throw result.error;
           delete state.drafts[editingId || "new"];
+        saveDrafts();
           if (state.editingQuestion === editingId) state.editingQuestion = null;
           await loadAndRender();
           notify("تم حفظ السؤال.");
@@ -601,6 +613,7 @@
       });
       document.getElementById("cancelEdit")?.addEventListener("click", () => {
         delete state.drafts[state.editingQuestion];
+        saveDrafts();
         state.editingQuestion = null; render();
       });
       bindQuestionButtons();
@@ -681,6 +694,7 @@
           });
           if (error) throw error;
           delete state.drafts.exam;
+        saveDrafts();
           await loadAndRender();
           notify("تمت إضافة الموعد للمجموعة.");
         });
