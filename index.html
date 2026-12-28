@@ -497,8 +497,7 @@
     }
     const progressBar = ({ done, total }) => `<span class="bar"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span>`;
     const termSwitch = terms => `<div class="segment">${terms.map(term => `<button data-term="${term}" class="${state.settings.term === term ? "active" : ""}">${TERMS[term]}</button>`).join("")}</div>`;
-    // المواد المخفية لا تظهر للإضافة، إلا إذا كانت هي المادة المختارة أصلًا.
-    const subjectOptions = (selected, withHidden = false) => state.subjects.filter(subject => withHidden || subject.terms.length || subject.name === selected).map(subject => `<option ${selected === subject.name ? "selected" : ""}>${esc(subject.name)}</option>`).join("");
+    const subjectOptions = selected => state.subjects.map(subject => `<option ${selected === subject.name ? "selected" : ""}>${esc(subject.name)}</option>`).join("");
     function lessonOptions(subjectName, selected) {
       const subject = state.subjects.find(item => item.name === subjectName);
       if (!subject) return "";
@@ -511,7 +510,6 @@
       if (subject) return subjectView(subject);
       const term = state.settings.term;
       const subjects = state.subjects.filter(item => item.terms.includes(term));
-      const hidden = state.subjects.filter(item => !item.terms.length);
       return `<div class="page-head row"><h2>المواد</h2>${state.isAdmin ? `<button class="btn ${state.managing ? "ghost" : "secondary"} small" id="manageToggle">${state.managing ? "إغلاق" : "+ مادة"}</button>` : ""}</div>
         ${state.managing ? subjectFormView() : ""}
         ${termSwitch([1, 2])}
@@ -519,28 +517,26 @@
           const units = unitsOf(item.id, term), progress = progressOf(units);
           return `<button class="card subject-card" data-subject="${item.id}"><span class="row"><h3>${esc(item.name)}</h3>
             <span class="muted small">${progress.total ? `أنهيت ${progress.done} من ${progress.total}` : "لا دروس بعد"}</span></span>${progressBar(progress)}</button>`;
-        }).join("") : `<section class="card"><div class="empty">لا توجد مواد في هذا الفصل.</div></section>`}
-        ${state.managing && hidden.length ? `<section class="card"><h3>مواد مخفية</h3><p class="muted small">لا تظهر للأعضاء هنا، وأسئلتها باقية في البنك.</p>
-          ${hidden.map(item => `<button class="item row menu-item" data-subject="${item.id}">${esc(item.name)}<span class="muted" aria-hidden="true">‹</span></button>`).join("")}</section>` : ""}`;
+        }).join("") : `<section class="card"><div class="empty">لا توجد مواد في هذا الفصل.</div></section>`}`;
     }
 
     function subjectFormView(subject) {
       const terms = subject ? subject.terms.join() : "1,2";
       return `<section class="card"><h3>${subject ? "بيانات المادة" : "مادة جديدة"}</h3><form id="subjectForm">
         <label class="field">اسم المادة<input name="name" required maxlength="60" value="${esc(subject?.name)}"></label>
-        <label class="field">تُدرّس في<select name="terms">${[["1,2", "الفصلين الأول والثاني"], ["1", "الفصل الأول فقط"], ["2", "الفصل الثاني فقط"], ["", "مخفية"]].map(([value, label]) => `<option value="${value}" ${terms === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+        <label class="field">تُدرّس في<select name="terms">${[["1,2", "الفصلين الأول والثاني"], ["1", "الفصل الأول فقط"], ["2", "الفصل الثاني فقط"]].map(([value, label]) => `<option value="${value}" ${terms === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
         <div class="actions"><button class="btn" type="submit">حفظ</button>${subject ? `<button class="btn danger" type="button" id="deleteSubject">حذف المادة</button>` : ""}</div></form></section>`;
     }
 
     function subjectView(subject) {
       const term = subject.terms.includes(state.settings.term) ? state.settings.term : subject.terms[0];
-      const units = term ? unitsOf(subject.id, term) : [];
+      const units = unitsOf(subject.id, term);
       const managing = state.isAdmin && state.managing;
       const questionCount = state.questions.filter(question => question.subject === subject.name).length;
       return `<div class="page-head"><button class="link small" id="backToSubjects">› كل المواد</button>
           <div class="row"><h2>${esc(subject.name)}</h2>${state.isAdmin ? `<button class="btn ${managing ? "" : "ghost"} small" id="manageToggle">${managing ? "تم" : "تعديل"}</button>` : ""}</div></div>
         ${managing ? subjectFormView(subject) : ""}
-        ${subject.terms.length > 1 ? termSwitch(subject.terms) : `<p class="muted small page-head">${TERMS[term] || "هذه المادة مخفية. لإظهارها اضغط «تعديل» واختر الفصل."}</p>`}
+        ${subject.terms.length > 1 ? termSwitch(subject.terms) : `<p class="muted small page-head">${TERMS[term]}</p>`}
         ${units.map(unit => {
           const lessons = lessonsOf(unit.id), progress = progressOf([unit]);
           return `<section class="card"><div class="row"><h3 style="margin:0">${esc(unit.name)}</h3>${managing
@@ -549,8 +545,8 @@
             ${lessons.map(lesson => lessonRow(lesson, managing)).join("") || `<div class="empty">لا توجد دروس في هذه الوحدة.</div>`}
             ${managing ? `<button class="btn secondary small" data-add-lessons="${unit.id}" style="margin-top:12px">+ دروس لهذه الوحدة</button>` : ""}</section>`;
         }).join("")}
-        ${units.length || managing || !term ? "" : `<section class="card"><div class="empty">لم تُضف وحدات ${TERMS[term]} بعد.${state.isAdmin ? " اضغط «تعديل» لإضافتها." : ""}</div></section>`}
-        ${managing && term ? unitFormView(term) : `<button class="btn secondary full" data-questions-of="">أسئلة المادة (${questionCount})</button>`}`;
+        ${units.length || managing ? "" : `<section class="card"><div class="empty">لم تُضف وحدات ${TERMS[term]} بعد.${state.isAdmin ? " اضغط «تعديل» لإضافتها." : ""}</div></section>`}
+        ${managing ? unitFormView(term) : `<button class="btn secondary full" data-questions-of="">أسئلة المادة (${questionCount})</button>`}`;
     }
 
     function lessonRow(lesson, managing) {
@@ -617,10 +613,10 @@
       const subjectForm = document.getElementById("subjectForm");
       subjectForm?.addEventListener("submit", event => {
         event.preventDefault();
-        const row = { name: subjectForm.elements.name.value.trim(), terms: subjectForm.elements.terms.value.split(",").filter(Boolean).map(Number) };
+        const row = { name: subjectForm.elements.name.value.trim(), terms: subjectForm.elements.terms.value.split(",").map(Number) };
         void submitOnce(subjectForm, async () => {
           if (subject) {
-            if (row.terms.length && unitsOf(subject.id).some(unit => !row.terms.includes(unit.term))) throw new Error("في الفصل الآخر وحدات لهذه المادة. احذفها أولًا أو أبقِ المادة في الفصلين.");
+            if (unitsOf(subject.id).some(unit => !row.terms.includes(unit.term))) throw new Error("في الفصل الآخر وحدات لهذه المادة. احذفها أولًا أو أبقِ المادة في الفصلين.");
             await saveChange(supabase.from("subjects").update(row).eq("id", subject.id).select("id"), "حُفظت المادة.");
           } else {
             const position = Math.max(0, ...state.subjects.map(item => item.position)) + 1;
@@ -727,7 +723,7 @@
       const questions = filteredQuestions();
       return `<section class="card"><div class="row"><h2>بنك الأسئلة</h2><span class="pill" id="questionCount">${questions.length} سؤال</span></div>
         <label class="field">ابحث في الأسئلة<input id="questionSearch" type="search" value="${esc(state.search)}" placeholder="اكتب كلمة من السؤال أو الخيارات"></label>
-        <label class="field">تصفية حسب المادة<select id="subjectFilter"><option value="">كل المواد</option>${subjectOptions(state.filter, true)}</select></label>
+        <label class="field">تصفية حسب المادة<select id="subjectFilter"><option value="">كل المواد</option>${subjectOptions(state.filter)}</select></label>
         <label class="field" id="lessonFilterField">تصفية حسب الدرس<select id="lessonFilter"></select></label>
         <div id="questionList">${questionListView(questions)}</div>
       </section>${questionFormView()}`;

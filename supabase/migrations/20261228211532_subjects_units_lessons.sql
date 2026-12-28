@@ -4,8 +4,8 @@
 create table public.subjects (
   id uuid primary key default gen_random_uuid(),
   name text not null unique check (name = trim(name) and char_length(name) between 1 and 60),
-  -- الفصول التي تُدرّس فيها المادة: ١ أو ٢ أو كلاهما. القائمة الفارغة تعني مادة مخفية تبقى أسئلتها في البنك.
-  terms smallint[] not null default '{1,2}' check (terms in ('{}', '{1}', '{2}', '{1,2}')),
+  -- الفصول التي تُدرّس فيها المادة: ١ أو ٢ أو كلاهما.
+  terms smallint[] not null default '{1,2}' check (terms in ('{1}', '{2}', '{1,2}')),
   position integer not null default 0,
   created_at timestamptz not null default now()
 );
@@ -87,8 +87,9 @@ update public.subjects set name = 'إنجليزي 3', position = 4 where name = 
 insert into public.subjects (name, terms, position) values
   ('علوم الأرض والفضاء', '{1,2}', 5), ('التقنية الرقمية', '{1}', 6),
   ('الفقه', '{2}', 7), ('الجغرافيا', '{2}', 8), ('المواطنة الرقمية', '{2}', 9);
--- خارج قائمة المسار العام الحالية، فتُخفى ولا تُحذف حتى تبقى أسئلتها.
-update public.subjects set terms = '{}', position = 90 where name in ('أحياء', 'لغة عربية');
+-- خارج قائمة المسار العام: تُحذف مع أسئلتها بطلب صاحب المشروع.
+delete from public.questions where subject in ('أحياء', 'لغة عربية');
+delete from public.subjects where name in ('أحياء', 'لغة عربية');
 
 -- ربط السؤال بدرس اختياري. حذف الدرس يُبقي السؤال في مادته.
 alter table public.questions add column lesson_id uuid references public.lessons (id) on delete set null;
