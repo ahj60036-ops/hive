@@ -4,8 +4,8 @@
 create table public.subjects (
   id uuid primary key default gen_random_uuid(),
   name text not null unique check (name = trim(name) and char_length(name) between 1 and 60),
-  -- الفصول التي تُدرّس فيها المادة: ١ أو ٢ أو كلاهما.
-  terms smallint[] not null default '{1,2}' check (terms in ('{1}', '{2}', '{1,2}')),
+  -- الفصول التي تُدرّس فيها المادة: ١ أو ٢ أو كلاهما. القائمة الفارغة تعني مادة مخفية تبقى أسئلتها في البنك.
+  terms smallint[] not null default '{1,2}' check (terms in ('{}', '{1}', '{2}', '{1,2}')),
   position integer not null default 0,
   created_at timestamptz not null default now()
 );
@@ -78,6 +78,17 @@ alter table public.exams add constraint exams_subject_fkey
   foreign key (subject) references public.subjects (name) on update cascade on delete restrict;
 create index questions_subject_idx on public.questions (subject);
 create index exams_subject_idx on public.exams (subject);
+
+-- مواد ثالث ثانوي، المسار العام. تغيير الاسم ينتقل إلى الأسئلة والمواعيد الموجودة.
+update public.subjects set name = 'رياضيات 3' where name = 'رياضيات';
+update public.subjects set name = 'فيزياء 3' where name = 'فيزياء';
+update public.subjects set name = 'كيمياء 3', terms = '{1}' where name = 'كيمياء';
+update public.subjects set name = 'إنجليزي 3', position = 4 where name = 'لغة إنجليزية';
+insert into public.subjects (name, terms, position) values
+  ('علوم الأرض والفضاء', '{1,2}', 5), ('التقنية الرقمية', '{1}', 6),
+  ('الفقه', '{2}', 7), ('الجغرافيا', '{2}', 8), ('المواطنة الرقمية', '{2}', 9);
+-- خارج قائمة المسار العام الحالية، فتُخفى ولا تُحذف حتى تبقى أسئلتها.
+update public.subjects set terms = '{}', position = 90 where name in ('أحياء', 'لغة عربية');
 
 -- ربط السؤال بدرس اختياري. حذف الدرس يُبقي السؤال في مادته.
 alter table public.questions add column lesson_id uuid references public.lessons (id) on delete set null;
