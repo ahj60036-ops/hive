@@ -466,9 +466,11 @@
       ["الرئيسية", "الرئيسية", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
       ["المواد", "المواد", "M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"],
       ["بنك الأسئلة", "الأسئلة", "M5 4h14v16H5zM9 9h6M9 13h6"],
-      ["اختبار سريع", "اختبار", "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z"],
+      ["اختبار سريع", "اختبارات", "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z"],
       ["المزيد", "المزيد", "M5 7h14M5 12h14M5 17h14"]
     ];
+    // داخل قسم الاختبارات يتحول الشريط إلى الاختبارات والفلاش كاردز، مع زر الرجوع للرئيسية.
+    const QUIZ_NAV = [NAV[0], NAV[3], [FLASH, FLASH, "M8 4h11v13H8zM5 8v12h11"]];
     function openTab(tab) {
       if (tab === "المواد") { state.subjectId = null; state.managing = false; state.deckId = null; state.study = null; state.builder = null; state.addingTo = null; }
       if (tab === FLASH) { state.deckId = null; state.study = null; state.builder = null; }
@@ -477,12 +479,13 @@
       scrollTo(0, 0);
     }
     function shell(content) {
-      const active = NAV.some(([tab]) => tab === state.tab) ? state.tab : "المزيد";
+      const nav = state.tab !== NAV[0][0] && QUIZ_NAV.some(([tab]) => tab === state.tab) ? QUIZ_NAV : NAV;
+      const active = nav.some(([tab]) => tab === state.tab) ? state.tab : "المزيد";
       app.innerHTML = `<main class="wrap">
         <header class="topbar"><div class="brand"><img class="brand-icon" src="icons/icon.svg" alt="">
           <div><h1>Hive</h1><div class="welcome">مرحبًا، ${esc(displayName(state.profile, state.user.email))}</div></div>
         </div></header>
-        <nav class="nav">${NAV.map(([tab, label, icon]) =>
+        <nav class="nav">${nav.map(([tab, label, icon]) =>
           `<button data-tab="${tab}" class="${active === tab ? "active" : ""}" ${active === tab ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${label}</button>`).join("")}</nav>
         ${content}
       </main>`;
@@ -495,7 +498,7 @@
     }
 
     function moreView() {
-      const pages = [FLASH, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
+      const pages = ["مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
       return `<div class="page-head"><h2>المزيد</h2></div><section class="card">
         ${pages.map(page => `<button class="item row menu-item" data-tab="${page}">${page}<span class="muted" aria-hidden="true">‹</span></button>`).join("")}
         <button class="item row menu-item" id="logoutBtn" style="color:var(--red)">خروج</button></section>`;
