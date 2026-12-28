@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f7fb">
+  <meta name="theme-color" content="#11121a">
   <title>Hive — رفاق ثالث ثانوي</title>
   <style>
     :root {
@@ -78,7 +78,7 @@
     .notice.success { background: #eaf8f2; color: var(--green); }
     .empty { padding: 18px 0; text-align: center; color: var(--muted); }
     .rank { display: flex; gap: 12px; align-items: center; }
-    .ranknum { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #f0f2f7; font-weight: 700; }
+    .ranknum { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font-weight: 700; }
     .spacer { flex: 1; }
     .countdown { color: var(--primary); font-weight: 700; }
     .actions { display: flex; gap: 7px; flex-wrap: wrap; }
@@ -121,14 +121,19 @@
     const configured = SUPABASE_URL.startsWith("https://") &&
       !SUPABASE_URL.includes("ضع-") && !SUPABASE_PUBLISHABLE_KEY.includes("ضع-");
     const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) : null;
+    // التسجيل مغلق في إعدادات Supabase. غيّرها إلى true فقط بعد فتح التسجيل هناك.
+    const SIGNUPS_OPEN = false;
     const SETTINGS_KEY = "hive-settings-v1";
-    const DEFAULT_SETTINGS = { darkMode: false, themeColor: "#6d5ce8", fontSize: 16, timerMinutes: 0 };
+    const SESSION_KEY = "hive-session-v1";
+    const DEFAULT_SETTINGS = { darkMode: true, themeChosen: false, themeColor: "#6d5ce8", fontSize: 16, timerMinutes: 0 };
     function loadSettings() {
       try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
         const colors = ["#6d5ce8", "#3176d2", "#168260", "#ca7b21", "#d64f70"];
         return {
-          darkMode: Boolean(saved.darkMode),
+          // الإصدارات القديمة حفظت الوضع الفاتح تلقائيًا، فلا نعتمده إلا إذا اختاره المستخدم بنفسه.
+          darkMode: saved.themeChosen ? Boolean(saved.darkMode) : DEFAULT_SETTINGS.darkMode,
+          themeChosen: Boolean(saved.themeChosen),
           themeColor: colors.includes(saved.themeColor) ? saved.themeColor : DEFAULT_SETTINGS.themeColor,
           fontSize: [14, 16, 18, 20].includes(Number(saved.fontSize)) ? Number(saved.fontSize) : DEFAULT_SETTINGS.fontSize,
           timerMinutes: [0, 5, 10, 15, 20].includes(Number(saved.timerMinutes)) ? Number(saved.timerMinutes) : DEFAULT_SETTINGS.timerMinutes
@@ -138,9 +143,10 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", settings: loadSettings() };
+    const state = { user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
+    const busyForms = new Set();
 
     function applySettings() {
       document.documentElement.dataset.theme = state.settings.darkMode ? "dark" : "light";
@@ -155,6 +161,62 @@
       }
     }
     applySettings();
+
+    // يحفظ المسودات والاختبار الجاري في هذا التبويب، حتى لا تضيع عند تحديث الصفحة.
+    function saveSession() {
+      if (!state.user) return;
+      try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+          userId: state.user.id, tab: state.tab, editingQuestion: state.editingQuestion, drafts: state.drafts,
+          quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
+        }));
+      } catch (error) { console.warn("Could not save Hive session.", error); }
+    }
+    function restoreSession() {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
+        if (!saved || saved.userId !== state.user.id) return;
+        state.tab = saved.tab || state.tab;
+        state.editingQuestion = saved.editingQuestion || null;
+        state.drafts = saved.drafts || {};
+        if (saved.quiz?.submitting) {
+          // لا نعرف هل وصلت النتيجة، فلا نعيد إرسالها حتى لا تُحسب النقاط مرتين.
+          notify("أُغلقت الصفحة أثناء حفظ نتيجة الاختبار. راجع نقاطك قبل بدء اختبار جديد.", "error");
+        } else {
+          state.quiz = saved.quiz || null;
+        }
+      } catch (error) { console.warn("Could not restore Hive session.", error); }
+    }
+    function clearSession() {
+      state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية";
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (error) { console.warn(error); }
+    }
+    function bindDraft(form, key) {
+      if (!form) return;
+      for (const [name, value] of Object.entries(state.drafts[key] || {})) {
+        if (form.elements[name]) form.elements[name].value = value;
+      }
+      const keep = () => {
+        state.drafts[key] = Object.fromEntries(new FormData(form));
+        saveSession();
+      };
+      // input فقط: حدث change يُطلق أيضًا عند إزالة النموذج بعد الحفظ فيعيد المسودة القديمة.
+      form.addEventListener("input", keep);
+    }
+    // يمنع إرسال النموذج نفسه مرتين أثناء انتظار الرد.
+    async function submitOnce(form, action) {
+      const id = form.id;
+      if (busyForms.has(id)) return;
+      busyForms.add(id);
+      form.querySelector('[type="submit"]').disabled = true;
+      try { await action(); }
+      catch (error) { showError(error); }
+      finally {
+        busyForms.delete(id);
+        const button = document.querySelector(`#${id} [type="submit"]`);
+        if (button) button.disabled = false;
+      }
+    }
 
     function esc(value) {
       return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -212,6 +274,15 @@
       state.scores = scores.data;
       state.reviews = reviews.data.map(row => row.question_id);
       state.profile = profile.data;
+      const questionIds = new Set(state.questions.map(question => question.id));
+      if (state.editingQuestion && !questionIds.has(state.editingQuestion)) {
+        delete state.drafts[state.editingQuestion];
+        state.editingQuestion = null;
+      }
+      if (state.quiz && !state.quiz.submitted && !state.quiz.submitting && state.quiz.questions.some(question => !questionIds.has(question.id))) {
+        state.quiz = null;
+        notify("أُلغي الاختبار لأن أحد أسئلته حُذف من البنك.", "error");
+      }
       const ids = [...new Set([
         ...state.scores.map(row => row.user_id),
         ...state.questions.map(row => row.author_id).filter(Boolean)
@@ -248,13 +319,13 @@
         </section></main>`;
         return;
       }
-      const signingUp = state.authMode === "signup";
+      const signingUp = SIGNUPS_OPEN && state.authMode === "signup";
       app.innerHTML = `<main class="login-wrap"><section class="login-card">
         <div class="brand"><div class="brand-icon">🐝</div><div><h1>Hive</h1><div class="muted small">مساحة مذاكرة مشتركة وآمنة</div></div></div>
-        <div class="login-tabs">
+        ${SIGNUPS_OPEN ? `<div class="login-tabs">
           <button class="btn ${signingUp ? "ghost" : ""}" id="showSignin">دخول</button>
           <button class="btn ${signingUp ? "" : "ghost"}" id="showSignup">حساب جديد</button>
-        </div>
+        </div>` : ""}
         <form id="authForm">
           ${signingUp ? `<label class="field">الاسم الظاهر<input name="display_name" maxlength="60" required autocomplete="name"></label>` : ""}
           <label class="field">البريد الإلكتروني<input name="email" type="email" required autocomplete="email"></label>
@@ -262,16 +333,17 @@
           <button class="btn full" type="submit">${signingUp ? "إنشاء حساب" : "دخول"}</button>
         </form>
         <p class="muted small">كلمة المرور يجب ألا تقل عن ٨ أحرف.</p>
+        ${SIGNUPS_OPEN ? "" : `<div class="notice small">الانضمام إلى Hive بالدعوة فقط حاليًا. إذا لم يكن لديك حساب، فاطلب دعوة من مشرف المجموعة.</div>`}
       </section></main>`;
-      document.getElementById("showSignin").onclick = () => { state.authMode = "signin"; authView(); };
-      document.getElementById("showSignup").onclick = () => { state.authMode = "signup"; authView(); };
+      document.getElementById("showSignin")?.addEventListener("click", () => { state.authMode = "signin"; authView(); });
+      document.getElementById("showSignup")?.addEventListener("click", () => { state.authMode = "signup"; authView(); });
       document.getElementById("authForm").onsubmit = async event => {
         event.preventDefault();
         if (!ensureConfigured()) return;
         const form = event.currentTarget;
         const email = form.elements.email.value.trim();
         const password = form.elements.password.value;
-        try {
+        await submitOnce(form, async () => {
           const result = signingUp
             ? await supabase.auth.signUp({ email, password, options: { data: { display_name: form.elements.display_name.value.trim() } } })
             : await supabase.auth.signInWithPassword({ email, password });
@@ -279,10 +351,9 @@
           if (signingUp && !result.data.session) {
             notify("تم إنشاء الحساب. افتح بريدك الإلكتروني لتأكيده، ثم سجّل الدخول.");
           } else {
-            state.user = result.data.user;
-            await loadAndRender();
+            await enterApp(result.data.user);
           }
-        } catch (error) { showError(error); }
+        });
       };
     }
 
@@ -295,11 +366,17 @@
           `<button data-tab="${esc(name)}" class="${state.tab === name ? "active" : ""}">${esc(name)}</button>`).join("")}</nav>
         ${content}
       </main>`;
+      const nav = document.querySelector(".nav");
+      const active = nav.querySelector(".active");
+      if (active) {
+        const navBox = nav.getBoundingClientRect(), activeBox = active.getBoundingClientRect();
+        nav.scrollLeft += (activeBox.left + activeBox.width / 2) - (navBox.left + navBox.width / 2);
+      }
       document.querySelectorAll("[data-tab]").forEach(button => button.onclick = () => { state.tab = button.dataset.tab; render(); });
       document.getElementById("logoutBtn").onclick = async () => {
         const { error } = await supabase.auth.signOut();
         if (error) showError(error);
-        state.user = null; state.quiz = null; authView();
+        clearSession(); state.user = null; authView();
       };
     }
 
@@ -334,23 +411,39 @@
         </form></section>`;
     }
 
-    function bankView() {
+    function filteredQuestions() {
       const needle = state.search.trim().toLocaleLowerCase("ar");
-      const questions = state.questions.filter(question =>
+      return state.questions.filter(question =>
         (!state.filter || question.subject === state.filter) &&
         (!needle || `${question.question_text} ${question.subject} ${question.choices.join(" ")}`.toLocaleLowerCase("ar").includes(needle))
       );
-      return `<section class="card"><div class="row"><h2>بنك الأسئلة</h2><span class="pill">${questions.length} سؤال</span></div>
+    }
+
+    function bankView() {
+      const questions = filteredQuestions();
+      return `<section class="card"><div class="row"><h2>بنك الأسئلة</h2><span class="pill" id="questionCount">${questions.length} سؤال</span></div>
         <label class="field">ابحث في الأسئلة<input id="questionSearch" type="search" value="${esc(state.search)}" placeholder="اكتب كلمة من السؤال أو الخيارات"></label>
         <label class="field">تصفية حسب المادة<select id="subjectFilter"><option value="">كل المواد</option>${SUBJECTS.map(subject => `<option ${state.filter === subject ? "selected" : ""}>${esc(subject)}</option>`).join("")}</select></label>
-        ${questions.length ? questions.map(question => `<article class="item">
+        <div id="questionList">${questionListView(questions)}</div>
+      </section>${questionFormView()}`;
+    }
+
+    function questionListView(questions) {
+      return questions.length ? questions.map(question => `<article class="item">
           <div class="row"><span class="pill">${esc(question.subject)}</span><span class="muted small">أضافه ${esc(question.author_name || "المجموعة")}</span></div>
           <p><strong>${esc(question.question_text)}</strong></p>
           <ol>${question.choices.map((choice, index) => `<li>${esc(choice)}${index === question.correct_index ? " ✓" : ""}</li>`).join("")}</ol>
           <p class="notice success"><strong>الشرح:</strong> ${esc(question.explanation)}</p>
           ${question.author_id === state.user.id ? `<div class="actions"><button class="btn secondary small" data-edit-question="${question.id}">تعديل</button><button class="btn danger small" data-delete-question="${question.id}">حذف</button></div>` : ""}
-        </article>`).join("") : `<div class="empty">لا توجد نتائج مطابقة.</div>`}
-      </section>${questionFormView()}`;
+        </article>`).join("") : `<div class="empty">لا توجد نتائج مطابقة.</div>`;
+    }
+
+    // يحدّث النتائج فقط، فلا يُمس نموذج السؤال ولا لوحة المفاتيح أثناء الكتابة.
+    function updateQuestionList() {
+      const questions = filteredQuestions();
+      document.getElementById("questionCount").textContent = `${questions.length} سؤال`;
+      document.getElementById("questionList").innerHTML = questionListView(questions);
+      bindQuestionButtons();
     }
 
     function quizView() {
@@ -371,6 +464,7 @@
         ${answer !== undefined ? `<div class="notice ${answer === question.correct_index ? "success" : "error"}"><strong>${answer === question.correct_index ? "إجابة صحيحة!" : `الإجابة الصحيحة: ${esc(question.choices[question.correct_index])}`}</strong><br>${esc(question.explanation)}</div>` : ""}
         <div class="row"><button class="btn ghost" id="prevQuestion" ${state.quiz.index === 0 ? "disabled" : ""}>السابق</button><span class="spacer"></span>
           <button class="btn" id="nextQuestion" ${answer === undefined || state.quiz.submitting ? "disabled" : ""}>${state.quiz.index === 9 ? "إنهاء الاختبار" : "التالي"}</button></div>
+        <div style="margin-top:14px;text-align:center"><button class="btn danger small" id="cancelQuiz" ${state.quiz.submitting ? "disabled" : ""}>إلغاء الاختبار</button></div>
       </section>`;
     }
 
@@ -451,41 +545,10 @@
       if (state.tab === "الإعدادات") content = settingsView();
       shell(content);
       bindEvents();
+      saveSession();
     }
 
-    function bindEvents() {
-      if (quizInterval) clearInterval(quizInterval);
-      quizInterval = null;
-      document.getElementById("goQuiz")?.addEventListener("click", () => { state.tab = "اختبار سريع"; render(); });
-      document.getElementById("questionSearch")?.addEventListener("input", event => {
-        state.search = event.target.value;
-        const cursor = event.target.selectionStart;
-        render();
-        const input = document.getElementById("questionSearch");
-        input.focus(); input.setSelectionRange(cursor, cursor);
-      });
-      document.getElementById("subjectFilter")?.addEventListener("change", event => { state.filter = event.target.value; render(); });
-      document.getElementById("questionForm")?.addEventListener("submit", async event => {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const row = {
-          subject: form.elements.subject.value,
-          question_text: form.elements.question_text.value.trim(),
-          choices: [0, 1, 2, 3].map(index => form.elements[`choice${index}`].value.trim()),
-          correct_index: Number(form.elements.correct_index.value),
-          explanation: form.elements.explanation.value.trim()
-        };
-        try {
-          const result = state.editingQuestion
-            ? await supabase.from("questions").update(row).eq("id", state.editingQuestion).select().single()
-            : await supabase.from("questions").insert({ ...row, author_id: state.user.id }).select().single();
-          if (result.error) throw result.error;
-          state.editingQuestion = null;
-          await loadAndRender();
-          notify("تم حفظ السؤال.");
-        } catch (error) { showError(error); }
-      });
-      document.getElementById("cancelEdit")?.addEventListener("click", () => { state.editingQuestion = null; render(); });
+    function bindQuestionButtons() {
       document.querySelectorAll("[data-edit-question]").forEach(button => button.onclick = () => {
         state.editingQuestion = button.dataset.editQuestion;
         render();
@@ -500,6 +563,47 @@
           notify("تم حذف السؤال.");
         } catch (error) { showError(error); }
       });
+    }
+
+    function bindEvents() {
+      if (quizInterval) clearInterval(quizInterval);
+      quizInterval = null;
+      document.getElementById("goQuiz")?.addEventListener("click", () => { state.tab = "اختبار سريع"; render(); });
+      document.getElementById("questionSearch")?.addEventListener("input", event => {
+        state.search = event.target.value;
+        updateQuestionList();
+      });
+      document.getElementById("subjectFilter")?.addEventListener("change", event => { state.filter = event.target.value; updateQuestionList(); });
+      bindDraft(document.getElementById("questionForm"), state.editingQuestion || "new");
+      bindDraft(document.getElementById("examForm"), "exam");
+      busyForms.forEach(id => document.querySelector(`#${id} [type="submit"]`)?.setAttribute("disabled", ""));
+      document.getElementById("questionForm")?.addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const row = {
+          subject: form.elements.subject.value,
+          question_text: form.elements.question_text.value.trim(),
+          choices: [0, 1, 2, 3].map(index => form.elements[`choice${index}`].value.trim()),
+          correct_index: Number(form.elements.correct_index.value),
+          explanation: form.elements.explanation.value.trim()
+        };
+        const editingId = state.editingQuestion;
+        await submitOnce(form, async () => {
+          const result = editingId
+            ? await supabase.from("questions").update(row).eq("id", editingId).select().single()
+            : await supabase.from("questions").insert({ ...row, author_id: state.user.id }).select().single();
+          if (result.error) throw result.error;
+          delete state.drafts[editingId || "new"];
+          if (state.editingQuestion === editingId) state.editingQuestion = null;
+          await loadAndRender();
+          notify("تم حفظ السؤال.");
+        });
+      });
+      document.getElementById("cancelEdit")?.addEventListener("click", () => {
+        delete state.drafts[state.editingQuestion];
+        state.editingQuestion = null; render();
+      });
+      bindQuestionButtons();
       document.getElementById("startQuiz")?.addEventListener("click", () => {
         const shuffled = [...state.questions].sort(() => Math.random() - 0.5).slice(0, 10);
         state.quiz = {
@@ -509,6 +613,7 @@
         render();
       });
       document.querySelectorAll("[data-answer]").forEach(button => button.onclick = () => {
+        if (state.quiz.submitting) return;
         state.quiz.answers[state.quiz.index] = Number(button.dataset.answer);
         render();
       });
@@ -517,9 +622,14 @@
         if (state.quiz.index < 9) { state.quiz.index++; render(); return; }
         await submitQuiz();
       });
+      document.getElementById("cancelQuiz")?.addEventListener("click", () => {
+        if (!confirm("هل تريد إلغاء هذا الاختبار؟ لن تُحسب إجاباتك.")) return;
+        state.quiz = null; render();
+      });
       document.getElementById("newQuiz")?.addEventListener("click", () => { state.quiz = null; render(); });
       document.getElementById("darkModeSetting")?.addEventListener("change", event => {
         state.settings.darkMode = event.target.checked;
+        state.settings.themeChosen = true;
         applySettings();
         render();
       });
@@ -540,28 +650,29 @@
       });
       document.getElementById("displayNameForm")?.addEventListener("submit", async event => {
         event.preventDefault();
-        const name = event.currentTarget.elements.display_name.value.trim();
-        try {
+        const form = event.currentTarget;
+        const name = form.elements.display_name.value.trim();
+        await submitOnce(form, async () => {
           const { error } = await supabase.from("profiles").update({ display_name: name }).eq("id", state.user.id);
           if (error) throw error;
           await loadAndRender();
           notify("تم تحديث الاسم.");
-        } catch (error) { showError(error); }
+        });
       });
       document.getElementById("passwordForm")?.addEventListener("submit", async event => {
         event.preventDefault();
         const form = event.currentTarget;
-        try {
+        await submitOnce(form, async () => {
           const { error } = await supabase.auth.updateUser({ password: form.elements.password.value });
           if (error) throw error;
           form.reset();
           notify("تم تحديث كلمة المرور.");
-        } catch (error) { showError(error); }
+        });
       });
       document.getElementById("examForm")?.addEventListener("submit", async event => {
         event.preventDefault();
         const form = event.currentTarget;
-        try {
+        await submitOnce(form, async () => {
           const { error } = await supabase.from("exams").insert({
             subject: form.elements.subject.value,
             title: form.elements.title.value.trim(),
@@ -569,9 +680,10 @@
             created_by: state.user.id
           });
           if (error) throw error;
+          delete state.drafts.exam;
           await loadAndRender();
           notify("تمت إضافة الموعد للمجموعة.");
-        } catch (error) { showError(error); }
+        });
       });
       document.querySelectorAll("[data-delete-exam]").forEach(button => button.onclick = async () => {
         if (!confirm("هل تريد حذف هذا الموعد؟")) return;
@@ -604,7 +716,7 @@
           }
         };
         updateTimer();
-        quizInterval = setInterval(updateTimer, 1000);
+        if (state.quiz?.deadline) quizInterval = setInterval(updateTimer, 1000);
       }
     }
 
@@ -616,6 +728,7 @@
       state.quiz.answers = state.quiz.questions.map((question, index) =>
         state.quiz.answers[index] ?? (question.correct_index + 1) % question.choices.length
       );
+      saveSession();
       try {
         const { data, error } = await supabase.rpc("submit_quiz", {
           p_question_ids: state.quiz.questions.map(question => question.id),
@@ -632,17 +745,32 @@
       }
     }
 
+    // يحمّل البيانات مرة واحدة لكل دخول. تجديد الجلسة في الخلفية لا يعيد رسم الصفحة.
+    async function enterApp(user) {
+      const isNewUser = state.user?.id !== user.id;
+      state.user = user;
+      if (!isNewUser) {
+        // تحديث هادئ عند العودة للتطبيق، فقط في الصفحات التي لا كتابة فيها.
+        if (["الرئيسية", "النقاط الأسبوعية", "أراجعها"].includes(state.tab)) await loadAndRender();
+        return;
+      }
+      restoreSession();
+      await loadAndRender();
+    }
+
     if (supabase) {
       supabase.auth.onAuthStateChange((_event, session) => {
-        state.user = session?.user || null;
-        if (state.user) setTimeout(() => void loadAndRender(), 0);
-        else render();
+        if (session?.user) setTimeout(() => void enterApp(session.user), 0);
+        else {
+          const wasSignedIn = Boolean(state.user);
+          state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية";
+          if (wasSignedIn || !app.firstChild) render();
+        }
       });
       supabase.auth.getSession().then(({ data, error }) => {
         if (error) showError(error);
-        state.user = data.session?.user || null;
-        if (state.user) void loadAndRender();
-        else render();
+        if (data.session?.user) void enterApp(data.session.user);
+        else if (!app.firstChild) render();
       }).catch(showError);
     } else {
       render();
