@@ -183,12 +183,41 @@
     .note-text .bullet::before { content: ""; position: absolute; inset-inline-start: 5px; top: .75em; width: 8px; height: 9px; clip-path: var(--hex); background: var(--primary); }
     .note-text .lesson-check { width: 100%; padding: 6px 0; } .note-text .lesson-check > span:last-child { min-width: 0; }
     .note-text .lesson-check[aria-checked="true"] > span:last-child { text-decoration: line-through; }
-    .plan-days { gap: 2px; padding: 4px; }
-    .plan-pick { gap: 2px; padding: 4px; }
-    .plan-days button, .plan-pick button { min-width: 0; padding: 8px 0; font-size: min(.7rem, 2.9vw); }
-    .plan-days i { display: block; width: 5px; height: 5px; margin: 5px auto 0; border-radius: 50%; }
-    .plan-days i.on { background: currentColor; }
-    .plan-day { display: none; } .plan-day.active { display: block; }
+    .plan-pick { gap: 2px; padding: 4px; } .plan-pick button { min-width: 0; padding: 8px 0; font-size: min(.7rem, 2.9vw); }
+    .plan-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px; } .plan-head h2 { font-size: 1.6rem; }
+    .plan-eye { display: flex; align-items: center; gap: 7px; } .plan-eye .icon { width: 19px; color: var(--primary); }
+    .plan-tools { display: flex; align-items: center; gap: 10px; } .plan-mode { margin: 0; border-radius: 99px; padding: 4px; } .plan-mode button { border-radius: 99px; padding: 7px 18px; }
+    .plan-days { display: flex; gap: 6px; margin-bottom: 14px; }
+    .plan-days button { flex: 1; min-width: 0; padding: 8px 0 6px; border: 1px solid var(--line); border-radius: 15px; background: var(--card); color: var(--muted); font-size: min(.7rem, 2.9vw); }
+    .plan-days b { display: block; color: var(--ink); font-size: 1.05rem; line-height: 1.5; }
+    .plan-days i { display: block; width: 5px; height: 5px; margin: 2px auto 0; border-radius: 50%; } .plan-days i.on { background: var(--primary); }
+    .plan-days .active { background: linear-gradient(150deg, var(--from), var(--to)); border-color: transparent; color: #fff; } .plan-days .active b { color: #fff; } .plan-days .active i.on { background: #fff; }
+    .plan-progress { display: flex; align-items: center; gap: 18px; } .plan-progress .bar { margin-top: 8px; } .praise { color: color-mix(in srgb, var(--primary) var(--tint), var(--ink)); font-size: .86rem; font-weight: 600; }
+    .plan-ring { position: relative; flex: none; width: 82px; height: 82px; } .plan-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 9; stroke-linecap: round; }
+    .plan-ring circle { stroke: var(--surface); } .plan-ring circle + circle { stroke: var(--primary); } .plan-ring b { position: absolute; inset: 0; display: grid; place-items: center; }
+    .plan-side-progress { display: none; } .plan-side { margin-top: 18px; }
+    .plan-row { display: grid; grid-template-columns: 50px 18px minmax(0, 1fr); gap: 7px; }
+    .plan-time { padding-top: 15px; color: var(--muted); font-size: .74rem; line-height: 1.5; } .plan-time b { display: block; color: var(--ink); font-size: .95rem; }
+    .plan-line { position: relative; } .plan-line::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 8px; width: 2px; background: var(--line); }
+    .plan-row:first-child .plan-line::before { top: 26px; } .plan-row:last-child .plan-line::before { bottom: calc(100% - 26px); } .plan-row:only-child .plan-line::before { content: none; }
+    .plan-line::after { content: ""; position: absolute; top: 20px; inset-inline-start: 2px; width: 14px; height: 14px; border: 3px solid var(--surface); border-radius: 50%; background: var(--muted); }
+    .plan-row.done .plan-line::after { background: var(--primary); } .plan-row.now .plan-line::after { background: var(--ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 45%, transparent); }
+    .plan-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 13px; border: 1px solid color-mix(in srgb, var(--c) 38%, var(--line)); border-radius: 19px; background: linear-gradient(110deg, color-mix(in srgb, var(--c) 17%, var(--card)), color-mix(in srgb, var(--c) 7%, var(--card))); }
+    .plan-row.now .plan-slot { border-color: var(--c); box-shadow: 0 0 22px color-mix(in srgb, var(--c) 20%, transparent); }
+    .plan-slot .slot-main { display: flex; align-items: center; gap: 12px; flex: 1 1 0; } .plan-slot .slot-main > span:last-child { flex: 1; min-width: 0; } @media (min-width: 651px) { .plan-slot .slot-check { order: 1; } } .plan-slot .slot-main .small { display: block; }
+    .plan-slot .slot-main .slot-time { display: flex; align-items: center; gap: 5px; } .slot-time .icon { width: 15px; height: 15px; flex: none; }
+    .slot-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: color-mix(in srgb, var(--c) 24%, transparent); color: color-mix(in srgb, var(--c) var(--tint), var(--ink)); }
+    .slot-check { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px; border: 0; background: none; }
+    .slot-check i { display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid var(--muted); border-radius: 50%; } .slot-check .icon { display: none; width: 16px; stroke-width: 3; }
+    .slot-check[aria-checked="true"] i { border-color: transparent; background: linear-gradient(130deg, var(--from), var(--to)); color: #fff; } .slot-check[aria-checked="true"] .icon { display: block; } .slot-check:disabled { cursor: default; }
+    .plan-add { min-height: 54px; border: 2px dashed var(--line); border-radius: 19px; background: none; color: color-mix(in srgb, var(--primary) var(--tint), var(--ink)); font-weight: 600; }
+    .plan-fab { position: fixed; z-index: 3; bottom: 108px; inset-inline-start: 16px; width: 56px; height: 56px; border: 0; border-radius: 50%; background: linear-gradient(140deg, var(--from), var(--to)); box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 45%, transparent); color: #fff; font-size: 2rem; line-height: 1; }
+    .plan-stats { margin: 0 0 14px; } .plan-stats .stat strong { font-size: 1.05rem; }
+    .plan-day-card { padding: 13px; margin-bottom: 10px; } .plan-day-card.today { border-color: var(--primary); } .plan-day-card > p { margin: 0; }
+    .plan-day-name { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0 0 9px; border: 0; background: none; color: var(--ink); text-align: start; }
+    .plan-mini { position: relative; width: 100%; display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--c) 38%, var(--line)); border-radius: 14px; background: color-mix(in srgb, var(--c) 13%, var(--card)); color: var(--ink); text-align: start; line-height: 1.6; overflow-wrap: anywhere; }
+    .plan-mini .slot-icon { width: 34px; height: 34px; border-radius: 10px; } .plan-mini .slot-icon .icon { width: 19px; } .plan-mini > span:nth-child(2) { flex: 1; min-width: 0; } .plan-mini strong, .plan-mini .muted { display: block; font-size: .76rem; } .plan-mini strong { font-size: .88rem; }
+    .plan-mini > i { color: color-mix(in srgb, var(--primary) var(--tint), var(--ink)); font-style: normal; font-weight: 700; }
     .slot { --c: var(--primary); display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 11px 13px; border: 1px solid var(--line); border-inline-start: 4px solid var(--c); border-radius: 16px; background: linear-gradient(270deg, color-mix(in srgb, var(--c) 15%, var(--card)), var(--card)); }
     .slot-main { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: start; line-height: 1.8; overflow-wrap: anywhere; }
     .slot-main strong { display: block; }
@@ -268,6 +297,7 @@
     #status { position: fixed; inset-inline: 12px; bottom: 92px; z-index: 5; max-width: 600px; margin: auto; }
     #status .notice { box-shadow: 0 8px 26px rgba(10,5,40,.35); }
     @media (max-width: 650px) {
+      .plan-slot .btn { flex-basis: 100%; }
       .wrap { padding: 14px 14px 112px; } .grid { grid-template-columns: minmax(0, 1fr); }
       .stats { gap: 9px; } .stats.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .stat { padding: 13px 12px; } .stat strong { font-size: 1.35rem; }
@@ -298,16 +328,21 @@
       .split-list .card.open { border-color: var(--primary); background: var(--primary-soft); }
       #status { inset-inline: 250px 24px; bottom: 24px; }
     }
-    @media (min-width: 1240px) {
-      .plan-days { display: none; }
-      .plan-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
-      .plan-day, .plan-day.active { display: block; margin: 0; padding: 13px 9px; min-height: 230px; }
-      .plan-day.today { border-color: var(--primary); }
-      .plan-day h3 { text-align: center; font-size: .95rem; } .plan-day .empty { font-size: .8rem; }
-      .plan-day .slot { flex-direction: column; align-items: stretch; padding: 10px; font-size: .88rem; }
-      .plan-day .slot .small { font-size: .72rem; }
+    @media (min-width: 651px) {
+      .plan-head h2 { font-size: 1.9rem; } .plan-fab { display: none; }
+      .plan-row { grid-template-columns: 66px 20px minmax(0, 1fr); } .plan-slot { padding: 16px 19px; gap: 16px; } .plan-slot strong { font-size: 1.08rem; }
+      .plan-days button { font-size: .8rem; } .plan-week { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; } .plan-week .card { margin: 0; }
+      .plan-side { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; } .plan-side .card { margin: 0; }
       .plan-form { max-width: 620px; }
     }
+    @media (min-width: 1060px) {
+      .plan-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+      .plan-top { display: none; } .plan-side { grid-template-columns: minmax(0, 1fr); margin: 0; } .plan-side-progress { display: block; } .plan-side-progress:empty { display: none; }
+      .plan-week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } .plan-day-card { min-height: 340px; padding: 12px 8px; }
+      .plan-day-name { flex-direction: column; align-items: center; gap: 0; } .plan-day-card > p { text-align: center; }
+      .plan-mini { display: block; padding: 9px; } .plan-mini .slot-icon { margin-bottom: 6px; } .plan-mini > i { position: absolute; top: 9px; inset-inline-end: 10px; }
+    }
+    @media (min-width: 1360px) { .plan-cols { grid-template-columns: minmax(0, 1fr) 350px; } }
     @media (min-width: 1240px) { .split.linked { grid-template-columns: 280px minmax(0, 1fr) 230px; } .linked .related { display: block; } }
   </style>
 </head>
@@ -346,7 +381,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { loaded: false, offline: false, offlineId: null, summaries: [], summaryId: null, summaryForm: null, summaryUrl: null, rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", unit: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { loaded: false, planWeek: false, offline: false, offlineId: null, summaries: [], summaryId: null, summaryForm: null, summaryUrl: null, rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", unit: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -371,7 +406,7 @@
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, noteEdit: state.noteEdit, fileId: state.fileId, fileForm: state.fileForm, roomId: state.roomId, roomItem: state.roomItem, summaryId: state.summaryId, summaryForm: state.summaryForm, slotForm: state.slotForm, editingQuestion: state.editingQuestion,
+          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, noteEdit: state.noteEdit, fileId: state.fileId, fileForm: state.fileForm, roomId: state.roomId, roomItem: state.roomItem, summaryId: state.summaryId, summaryForm: state.summaryForm, slotForm: state.slotForm, planWeek: state.planWeek, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
@@ -403,6 +438,7 @@
         state.summaryId = saved.summaryId || null;
         state.summaryForm = saved.summaryForm || null;
         state.slotForm = saved.slotForm || null;
+        state.planWeek = Boolean(saved.planWeek);
         state.editingQuestion = saved.editingQuestion || null;
         if (saved.quiz?.submitting) {
           // لا نعرف هل وصلت النتيجة، فلا نعيد إرسالها حتى لا تُحسب النقاط مرتين.
@@ -500,7 +536,7 @@
         supabase.from("study_sessions").select("id,subject_id,minutes,ended_at").eq("user_id", state.user.id).gte("ended_at", new Date(Date.now() - 120 * 864e5).toISOString()).order("ended_at", { ascending: false }),
         supabase.from("quiz_attempts").select("id,subject,total,score,points,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }).limit(200),
         supabase.from("notes").select("id,subject_id,title,body,pinned,updated_at").eq("user_id", state.user.id).order("updated_at", { ascending: false }),
-        supabase.from("schedule_slots").select("id,subject_id,weekday,starts_at,minutes").eq("user_id", state.user.id),
+        supabase.from("schedule_slots").select("id,subject_id,weekday,starts_at,minutes,note,done_on").eq("user_id", state.user.id),
         supabase.from("study_goals").select("minutes").eq("user_id", state.user.id).maybeSingle(),
         supabase.from("files").select("id,subject_id,name,mime,size,ready,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }),
         supabase.from("rooms").select("id,name,created_at").order("created_at", { ascending: true }),
@@ -702,11 +738,22 @@
     const icon = path => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
     const hexIcon = (name, color = "var(--primary)") => `<span class="hex" style="--c:${color}">${icon(ICONS[name])}</span>`;
     // لون كل مادة ثابت حسب ترتيبها، ويُعرف باسمها أو بمعرّفها.
-    const SUBJECT_COLORS = ["#ffb938", "#9a7bff", "#35d0ac", "#ff7b8d", "#4db0ff", "#e07bff", "#ff9a4d", "#8fd14f", "#5fd4e6"];
+    const SUBJECT_COLORS = ["#a96bff", "#4d9dff", "#ffa53d", "#35d0a0", "#5fd4e6", "#ff7b9d", "#8fd14f", "#ffd166", "#e07bff"];
     function subjectColor(key) {
       const index = state.subjects.findIndex(subject => subject.id === key || subject.name === key);
       return index < 0 ? "var(--primary)" : SUBJECT_COLORS[index % SUBJECT_COLORS.length];
     }
+    // أيقونة المادة من اسمها، وما لا يُعرف يأخذ شكل الكتاب.
+    const SUBJECT_ICONS = [
+      [/رياضيات/, "M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zM8.500 7h7M9 12h.1M12 12h.1M15 12h.1M9 16h.1M12 16h.1M15 16h.1"],
+      [/فيزياء/, "M12 8c5.500 0 10 1.800 10 4s-4.500 4-10 4S2 14.200 2 12s4.500-4 10-4zM15.460 10c2.750 4.760 3.440 9.560 1.540 10.660S11.290 18.760 8.540 14 5.100 4.440 7 3.340 12.710 5.240 15.460 10zM8.540 10C11.290 5.240 15.100 2.240 17 3.340S18.210 9.240 15.460 14 8.900 21.760 7 20.660 5.790 14.760 8.540 10z"],
+      [/كيمياء/, "M9 3h6M10 3v6L4.500 19a1.500 1.500 0 001.300 2h12.400a1.500 1.500 0 001.300-2L14 9V3M7.500 15h9"],
+      [/الأرض/, "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"],
+      [/التقنية|حاسب/, "M6 5h12a2 2 0 012 2v9H4V7a2 2 0 012-2zM2 20h20"],
+      [/الجغرافيا/, "M9 4L3 6.500V20l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"],
+      [/المواطنة/, "M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"]
+    ];
+    const subjectIcon = name => icon((SUBJECT_ICONS.find(([pattern]) => pattern.test(name)) || [0, "M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"])[1]);
     const subjectPill = (name, extra = "") => `<span class="pill" style="--c:${subjectColor(name)}">${esc(name)}${extra}</span>`;
     const statTile = (label, value, name, color, long) => `<div class="stat" style="--c:${color}">${hexIcon(name, color)}${label}<strong class="${long ? "long" : ""}">${value}</strong></div>`;
     // القائمة الجانبية للكمبيوتر والآيباد، ويظهر بدلها الشريط السفلي في الجوال.
@@ -1159,8 +1206,8 @@
         .map(([value, label]) => `<div><b>${String(Math.floor(value)).padStart(2, "0")}</b>${label}</div>`).join("");
     }
     setInterval(() => document.querySelectorAll("[data-until]").forEach(element => { element.innerHTML = countdownTiles(element.dataset.until); }), 15000);
-    function weekBars(minutes) {
-      const start = studyWeekStart(), names = ["ح", "ن", "ث", "ر", "خ", "ج", "س"];
+    function weekBars(minutes, start = studyWeekStart()) {
+      const names = ["ح", "ن", "ث", "ر", "خ", "ج", "س"];
       const days = Array.from({ length: 7 }, (_, index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index));
       const most = Math.max(60, ...days.map(day => minutes[localDay(day)] || 0));
       return `<div class="week-bars">${days.map(day => {
@@ -1358,17 +1405,30 @@
     }
     const percent = attempt => Math.round(attempt.score / attempt.total * 100);
     function attemptRow(attempt) {
-      return `<div class="item" style="--c:${subjectColor(attempt.subject)}"><button class="lesson-check" data-attempt="${attempt.id}" style="width:100%"><span style="flex:1;min-width:0"><strong>${esc(attempt.subject || "عدة مواد")}</strong><br><span class="muted small">${esc(formatDate(attempt.created_at))}</span></span><span class="pill">${attempt.score} من ${attempt.total}</span></button>${progressBar({ done: attempt.score, total: attempt.total })}</div>`;
+      return `<div class="item" style="--c:${subjectColor(attempt.subject)}"><button class="lesson-check" data-attempt="${attempt.id}" style="width:100%"><span style="flex:1;min-width:0"><strong>${esc(attempt.subject || "عدة مواد")}</strong><br><span class="muted small">${esc(formatDate(attempt.created_at))}</span></span><span class="pill">${attempt.score} من ${attempt.total}</span></button><div class="row"><div style="flex:1">${progressBar({ done: attempt.score, total: attempt.total })}</div><button class="link small late" style="padding-top:12px" data-delete-attempt="${attempt.id}" aria-label="حذف اختبار ${esc(attempt.subject || "عدة مواد")} ${esc(formatDate(attempt.created_at))}">حذف</button></div></div>`;
+    }
+    async function deleteAttempt(id) {
+      const attempt = state.attempts.find(item => item.id === id);
+      if (!attempt || !confirm(`هل تريد حذف اختبار ${attempt.subject || "عدة مواد"} (${attempt.score} من ${attempt.total}) من سجلك؟ لن تتغير نقاطك ولا قائمة أخطائك.`)) return;
+      try {
+        const { data, error } = await supabase.from("quiz_attempts").delete().eq("id", id).select("id");
+        if (error) throw error;
+        if (!data.length) throw new Error("لم يُحذف الاختبار. حدّث الصفحة وحاول مرة أخرى.");
+        if (state.history?.id === id) state.history = {};
+        if (state.quiz?.attemptId === id) state.quiz = null;
+        await loadAndRender();
+        notify("حُذف الاختبار من سجلك.");
+      } catch (error) { showError(error); }
     }
     function historyView() {
       const { id, details, all } = state.history;
       if (!id) {
         const average = Math.round(state.attempts.reduce((sum, attempt) => sum + percent(attempt), 0) / (state.attempts.length || 1));
         return `<div class="page-head"><button class="link small" data-tab="اختبار سريع">› الاختبارات</button><h2>سجل الاختبارات</h2></div>
-          <section class="card"><div class="stats" style="grid-template-columns:1fr 1fr;margin-top:0"><div class="stat">عدد الاختبارات<strong>${state.attempts.length}</strong></div><div class="stat">متوسط الدرجات<strong>${average}%</strong></div></div>${state.attempts.map(attemptRow).join("")}</section>`;
+          <section class="card"><div class="stats" style="grid-template-columns:1fr 1fr;margin-top:0"><div class="stat">عدد الاختبارات<strong>${state.attempts.length}</strong></div><div class="stat">متوسط الدرجات<strong>${average}%</strong></div></div>${state.attempts.map(attemptRow).join("") || `<div class="empty">لا اختبارات في سجلك.</div>`}</section>`;
       }
       const attempt = state.attempts.find(item => item.id === id);
-      const head = `<div class="page-head"><button class="link small" id="openHistory">› سجل الاختبارات</button>${attempt ? `<div class="row"><h2>${esc(attempt.subject || "عدة مواد")}</h2><span class="pill">${attempt.score} من ${attempt.total}</span></div><p class="muted small" style="margin-bottom:0">${esc(formatDate(attempt.created_at))}</p>` : ""}</div>`;
+      const head = `<div class="page-head"><button class="link small" id="openHistory">› سجل الاختبارات</button>${attempt ? `<div class="row"><h2>${esc(attempt.subject || "عدة مواد")}</h2><span class="pill">${attempt.score} من ${attempt.total}</span></div><div class="row"><span class="muted small">${esc(formatDate(attempt.created_at))}</span><button class="link small late" data-delete-attempt="${attempt.id}">حذف الاختبار</button></div>` : ""}</div>`;
       if (!details) return `${head}<section class="card"><div class="empty">جارٍ التحميل…</div></section>`;
       const wrong = details.filter(item => item.answer !== item.correct), shown = all ? details : wrong;
       return `${head}<div class="segment"><button data-history-all="" class="${all ? "" : "active"}">أخطائي (${wrong.length})</button><button data-history-all="1" class="${all ? "active" : ""}">كل الأسئلة (${details.length})</button></div>
@@ -1635,7 +1695,7 @@
       if (busyLessons.has(id)) return;
       busyLessons.add(id);
       const task = state.tasks.find(item => item.id === id), before = task.done_at;
-      const show = value => { task.done_at = value; if ([TASKS, CALENDAR, "الرئيسية"].includes(state.tab)) render(); };
+      const show = value => { task.done_at = value; if ([TASKS, CALENDAR, PLAN, "الرئيسية"].includes(state.tab)) render(); };
       const value = before ? null : new Date().toISOString();
       show(value);
       try {
@@ -2144,40 +2204,110 @@
     const slotsOf = weekday => state.slots.filter(slot => slot.weekday === weekday);
     const slotStart = slot => Number(slot.starts_at.slice(0, 2)) * 60 + Number(slot.starts_at.slice(3, 5));
     const clockLabel = minutes => new Date(2000, 0, 1, 0, minutes).toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit" }).replace(" ", "\u00a0");
-    // ما أُنجز من جلسات اليوم يُحسب من وقت المذاكرة المسجّل للمادة نفسها، بالترتيب.
-    function todaySlots() {
-      const today = localDay(), studied = {};
-      allSessions().filter(session => localDay(new Date(session.ended_at)) === today)
+    // أسبوع الجدول من الأحد إلى السبت.
+    function planDate(weekday) {
+      const date = new Date();
+      return localDay(new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay() + weekday));
+    }
+    // تتم الجلسة إذا وصل وقت المذاكرة المسجّل للمادة نفسها إلى مدتها، بالترتيب، أو إذا علّمها العضو بنفسه.
+    function slotsFor(day) {
+      const studied = {}, today = day === localDay();
+      allSessions().filter(session => localDay(new Date(session.ended_at)) === day)
         .forEach(session => { studied[session.subject_id || ""] = (studied[session.subject_id || ""] || 0) + session.minutes; });
-      return slotsOf(new Date().getDay()).map(slot => {
-        const got = Math.min(slot.minutes, studied[slot.subject_id || ""] || 0);
+      return slotsOf(asDate(day).getDay()).map(slot => {
+        const got = Math.min(slot.minutes, studied[slot.subject_id || ""] || 0), marked = slot.done_on === day;
         studied[slot.subject_id || ""] -= got;
-        return { ...slot, today: true, got, done: got === slot.minutes };
+        return { ...slot, day, today, got, marked, done: marked || got === slot.minutes };
       });
     }
+    const todaySlots = () => slotsFor(localDay());
+    const slotTitle = slot => subjectName(slot.subject_id) || "مذاكرة عامة";
+    const slotDetail = slot => slot.done ? `✓ تمّت · ${durationLabel(slot.minutes)}` : slot.got ? `ذاكرت ${slot.got} من ${slot.minutes} دقيقة` : durationLabel(slot.minutes);
+    const slotEditLabel = slot => `تعديل الجلسة: ${esc(slotTitle(slot))}، ${clockLabel(slotStart(slot))}`;
+    const startButton = (slot, soft) => slot.today && !slot.done ? `<button class="btn ${soft ? "secondary" : ""} small" data-start-slot="${slot.id}">${slot.got ? "أكمل" : "ابدأ"}</button>` : "";
+    // الصف المختصر في الرئيسية والتقويم.
     function slotRow(slot) {
       const start = slotStart(slot);
-      const detail = slot.done ? `✓ تمّت · ${durationLabel(slot.minutes)}` : slot.got ? `ذاكرت ${slot.got} من ${slot.minutes} دقيقة` : durationLabel(slot.minutes);
-      return `<div class="slot" style="--c:${subjectColor(slot.subject_id)}"><button class="slot-main" data-edit-slot="${slot.id}" aria-label="تعديل الجلسة: ${esc(subjectName(slot.subject_id) || "مذاكرة عامة")}، ${clockLabel(start)}"><strong>${esc(subjectName(slot.subject_id) || "مذاكرة عامة")}</strong>
-          <span class="small">${clockLabel(start)} – ${clockLabel(start + slot.minutes)}</span><br><span class="muted small">${detail}</span></button>
-        ${slot.today && !slot.done ? `<button class="btn small" data-start-slot="${slot.id}">${slot.got ? "أكمل" : "ابدأ"}</button>` : ""}</div>`;
+      return `<div class="slot" style="--c:${subjectColor(slot.subject_id)}"><button class="slot-main" data-edit-slot="${slot.id}" aria-label="${slotEditLabel(slot)}"><strong>${esc(slotTitle(slot))}</strong>
+          ${slot.note ? `<span class="muted small">${esc(slot.note)}</span><br>` : ""}<span class="small">${clockLabel(start)} – ${clockLabel(start + slot.minutes)}</span><br><span class="muted small">${slotDetail(slot)}</span></button>
+        ${startButton(slot)}</div>`;
+    }
+    function slotCheck(slot) {
+      // الأيام القادمة لم تأتِ بعد، وما أتمّه المؤقت لا يُلغى باليد.
+      if (slot.day > localDay()) return "";
+      const byTimer = slot.done && !slot.marked;
+      return `<button class="slot-check" role="checkbox" aria-checked="${slot.done}" data-slot-done="${slot.id}" ${byTimer ? "disabled" : ""} aria-label="${byTimer ? "تمّت بوقت المؤقت" : "أنجزت جلسة"} ${esc(slotTitle(slot))}"><i>${icon("M5 12l5 5 9-10")}</i></button>`;
+    }
+    const slotTime = minutes => { const [time, half] = clockLabel(minutes % 1440).split("\u00a0"); return `<span class="plan-time"><b>${time}</b>${half || ""}</span>`; };
+    // وقت مقترح للجلسة التالية: نهاية آخر جلسة في اليوم.
+    function nextStart(day) {
+      const end = Math.max(0, ...slotsOf(day).map(slot => slotStart(slot) + slot.minutes));
+      return end && end < 1440 ? end : null;
+    }
+    const slotsLabel = count => countLabel(count, "جلسة واحدة", "جلستان", "جلسات", "جلسة");
+    function planProgressView(day, slots) {
+      const planned = slots.reduce((sum, slot) => sum + slot.minutes, 0), done = slots.filter(slot => slot.done).length;
+      const name = day === localDay() ? "اليوم" : WEEKDAYS[asDate(day).getDay()];
+      if (day > localDay()) return `<section class="card plan-progress"><div><strong>خطة ${name}</strong><br><span class="muted small">${slots.length ? `${slotsLabel(slots.length)} · ${durationLabel(planned)}` : "لا جلسات بعد"}</span></div></section>`;
+      // الهدف اليومي إن وُجد، وإلا فمجموع جلسات اليوم.
+      const studied = dailyMinutes()[day] || 0, target = state.goal || planned;
+      if (!target) return "";
+      const part = Math.min(100, Math.floor(studied / target * 100));
+      return `<section class="card plan-progress"><div class="plan-ring" role="img" aria-label="${part}%"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/>${part ? `<circle cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="${part} 100"/>` : ""}</svg><b>${part}%</b></div>
+        <div style="flex:1;min-width:0"><div class="row"><strong>تقدم ${name}</strong>${part >= 70 ? `<span class="praise">✦ أحسنت!</span>` : ""}</div>
+          <span class="muted small">ذاكرت ${studied ? durationLabel(studied) : "0"} من ${durationLabel(target)}${slots.length ? `<br>أنجزت ${done} من ${slotsLabel(slots.length)}` : ""}</span>${progressBar({ done: part, total: 100 })}</div></section>`;
+    }
+    function planDayView(weekday) {
+      const day = planDate(weekday), slots = slotsFor(day), now = slots.find(slot => slot.today && !slot.done), next = nextStart(weekday), tasks = todayTasks();
+      const progress = planProgressView(day, slots);
+      return `<div class="plan-cols"><div>
+          <div class="plan-days">${WEEKDAYS.map((name, index) => `<button data-plan-day="${index}" class="${index === weekday ? "active" : ""}" aria-pressed="${index === weekday}" aria-label="${name}${slotsOf(index).length ? "، فيه جلسات" : ""}">${name.replace("ال", "")}<b>${asDate(planDate(index)).getDate()}</b><i class="${slotsOf(index).length ? "on" : ""}"></i></button>`).join("")}</div>
+          <div class="plan-top">${progress}</div>
+          <div class="plan-day active">${slots.map(slot => `<div class="plan-row ${slot.done ? "done" : slot === now ? "now" : ""}">${slotTime(slotStart(slot))}<span class="plan-line"></span>
+            <div class="plan-slot" style="--c:${subjectColor(slot.subject_id)}"><button class="slot-main" data-edit-slot="${slot.id}" aria-label="${slotEditLabel(slot)}"><span class="slot-icon">${subjectIcon(slotTitle(slot))}</span><span><strong>${esc(slotTitle(slot))}</strong>${slot.note ? `<span class="muted small">${esc(slot.note)}</span>` : ""}<span class="muted small slot-time">${icon(ICONS["اختبار سريع"])}${slotDetail(slot)}</span></span></button>${slotCheck(slot)}${startButton(slot, slot !== now)}</div></div>`).join("")}
+            <div class="plan-row">${next === null ? `<span></span>` : slotTime(next)}<span class="plan-line"></span><button class="plan-add" id="newSlot">+ إضافة جلسة</button></div></div>
+        </div><aside class="plan-side"><div class="plan-side-progress">${progress}</div>
+          <section class="card"><h3>مذاكرتي هذا الأسبوع</h3>${weekBars(dailyMinutes(), asDate(planDate(0)))}</section>
+          <section class="card"><div class="row"><h3 style="margin:0">مهام اليوم</h3><button class="link small" data-tab="${TASKS}">كل المهام</button></div>${tasks.slice(0, 4).map(taskRow).join("") || `<p class="muted small">لا شيء مطلوب اليوم.</p>`}</section></aside></div>
+        ${state.slotForm ? "" : `<button class="plan-fab" data-new-slot aria-label="جلسة جديدة">+</button>`}`;
+    }
+    function planWeekView() {
+      const today = new Date().getDay(), week = WEEKDAYS.map((name, index) => slotsFor(planDate(index))), all = week.flat();
+      return `<div class="stats plan-stats"><div class="stat">هذا الأسبوع<strong>${slotsLabel(all.length)}</strong></div><div class="stat">أنجزتها<strong>${all.filter(slot => slot.done).length} من ${all.length}</strong></div><div class="stat">الوقت المخطط<strong>${all.length ? durationLabel(all.reduce((sum, slot) => sum + slot.minutes, 0)) : "—"}</strong></div></div>
+        <div class="plan-week">${week.map((slots, index) => `<section class="card plan-day-card ${index === today ? "today" : ""}"><button class="plan-day-name" data-plan-day="${index}"><strong>${WEEKDAYS[index]}</strong><span class="muted small">${index === today ? "اليوم" : slots.length ? slotsLabel(slots.length) : asDate(planDate(index)).getDate()}</span></button>
+          ${slots.map(slot => `<button class="plan-mini" data-edit-slot="${slot.id}" style="--c:${subjectColor(slot.subject_id)}" aria-label="${slotEditLabel(slot)}${slot.done ? "، تمّت" : ""}"><span class="slot-icon">${subjectIcon(slotTitle(slot))}</span><span><strong>${esc(slotTitle(slot))}</strong>${slot.note ? `<span class="muted">${esc(slot.note)}</span>` : ""}<span class="muted">${clockLabel(slotStart(slot))} · ${durationLabel(slot.minutes)}</span></span>${slot.done ? `<i aria-hidden="true">✓</i>` : ""}</button>`).join("") || `<p class="muted small">لا جلسات</p>`}</section>`).join("")}</div>`;
     }
     function planView() {
-      const today = new Date().getDay(), selected = state.planDay ?? today, total = state.slots.reduce((sum, slot) => sum + slot.minutes, 0);
-      return `<div class="page-head row"><div><h2>جدولي</h2><p class="muted small" style="margin:4px 0 0">${total ? `${countLabel(state.slots.length, "جلسة واحدة", "جلستان", "جلسات", "جلسة")} في الأسبوع · ${durationLabel(total)}` : "خاص بك ويتكرر كل أسبوع."}</p></div>${state.slotForm ? "" : `<button class="add-btn" id="newSlot" aria-label="جلسة جديدة">+</button>`}</div>
+      const today = new Date().getDay(), selected = state.planDay ?? today, week = state.planWeek;
+      const dateLabel = index => asDate(planDate(index)).toLocaleDateString("ar", { day: "numeric", month: "long" });
+      return `<div class="page-head plan-head"><div><span class="muted small plan-eye">${icon(ICONS[PLAN])}جدولي</span><h2>${week ? "خطة الأسبوع" : selected === today ? "خطة اليوم" : `خطة ${WEEKDAYS[selected]}`}</h2><span class="muted small">${week ? `${dateLabel(0)} – ${dateLabel(6)}` : `${WEEKDAYS[selected]} ${dateLabel(selected)}`}</span></div>
+          <div class="plan-tools">${week && !state.slotForm ? `<button class="add-btn" id="newSlot" aria-label="جلسة جديدة">+</button>` : ""}<div class="segment plan-mode"><button data-plan-week="" class="${week ? "" : "active"}" aria-pressed="${!week}">يوم</button><button data-plan-week="1" class="${week ? "active" : ""}" aria-pressed="${Boolean(week)}">أسبوع</button></div></div></div>
         ${state.slotForm ? slotFormView(selected) : ""}
-        <div class="segment plan-days">${WEEKDAYS.map((name, day) => `<button data-plan-day="${day}" class="${day === selected ? "active" : ""}" aria-pressed="${day === selected}" aria-label="${name}${slotsOf(day).length ? "، فيه جلسات" : ""}">${name.replace("ال", "")}<i class="${slotsOf(day).length ? "on" : ""}"></i></button>`).join("")}</div>
-        <div class="plan-week">${WEEKDAYS.map((name, day) => `<section class="card plan-day ${day === selected ? "active" : ""} ${day === today ? "today" : ""}"><h3>${name}${day === today ? ` <span class="pill">اليوم</span>` : ""}</h3>
-          ${(day === today ? todaySlots() : slotsOf(day)).map(slotRow).join("") || `<div class="empty">لا جلسات</div>`}</section>`).join("")}</div>
-        ${state.slots.length ? `<p class="muted small page-head" style="margin-top:14px">اضغط الجلسة لتعديلها. تُعدّ الجلسة تامّة عندما يصل وقت مذاكرتك للمادة اليوم إلى مدتها.</p>` : ""}`;
+        ${week ? planWeekView() : planDayView(selected)}
+        ${state.slots.length ? `<p class="muted small page-head" style="margin-top:14px">اضغط الجلسة لتعديلها. تتم وحدها إذا ذاكرتها بالمؤقت، أو اضغط الدائرة بجانبها. الجدول خاص بك ويتكرر كل أسبوع.</p>` : `<p class="muted small page-head" style="margin-top:14px">أضف جلسات مذاكرتك. الجدول خاص بك ويتكرر كل أسبوع.</p>`}`;
+    }
+    async function toggleSlot(id) {
+      if (busyLessons.has(id)) return;
+      busyLessons.add(id);
+      const slot = state.slots.find(item => item.id === id), before = slot.done_on, day = planDate(slot.weekday);
+      const show = value => { const current = state.slots.find(item => item.id === id); if (current) current.done_on = value; if (state.tab === PLAN) render(); };
+      const value = before === day ? null : day;
+      show(value);
+      try {
+        const { data, error } = await supabase.from("schedule_slots").update({ done_on: value }).eq("id", id).select("id");
+        if (error) throw error;
+        if (!data.length) throw new Error("لم تعد هذه الجلسة موجودة.");
+      } catch (error) { show(before); showError(error); }
+      finally { busyLessons.delete(id); }
     }
     function slotFormView(day) {
-      const slot = state.slots.find(item => item.id === state.slotForm), minutes = slot?.minutes || 45;
+      const slot = state.slots.find(item => item.id === state.slotForm), minutes = slot?.minutes || 45, next = nextStart(day) ?? 17 * 60;
       const lengths = [...new Set([15, 25, 30, 45, 60, 90, 120, minutes])].sort((a, b) => a - b);
       return `<section class="card plan-form"><h2>${slot ? "تعديل الجلسة" : "جلسة جديدة"}</h2><form id="slotForm">
           <label class="field">المادة<select name="subject_id"><option value="">مذاكرة عامة</option>${state.subjects.map(subject => `<option value="${subject.id}" ${slot?.subject_id === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("")}</select></label>
+          <label class="field">الوصف (اختياري)<input name="note" maxlength="80" autocomplete="off" placeholder="مثلًا: مراجعة الوحدة الثانية" value="${esc(slot?.note)}"></label>
           <div class="field">${slot ? "اليوم" : "الأيام (تقدر تختار أكثر من يوم)"}<input type="hidden" name="days" value="${slot ? slot.weekday : day}"><div class="segment plan-pick" style="margin:0">${WEEKDAYS.map((name, index) => `<button type="button" data-pick-day="${index}" aria-label="${name}">${name.replace("ال", "")}</button>`).join("")}</div></div>
-          <div class="grid"><label class="field">وقت البداية<input name="starts_at" type="time" required value="${slot ? slot.starts_at.slice(0, 5) : "17:00"}"></label>
+          <div class="grid"><label class="field">وقت البداية<input name="starts_at" type="time" required value="${slot ? slot.starts_at.slice(0, 5) : `${String(Math.floor(next / 60)).padStart(2, "0")}:${String(next % 60).padStart(2, "0")}`}"></label>
           <label class="field">المدة<select name="minutes">${lengths.map(value => `<option value="${value}" ${value === minutes ? "selected" : ""}>${durationLabel(value)}</option>`).join("")}</select></label></div>
           <div class="actions"><button class="btn" type="submit">${slot ? "حفظ التعديل" : "إضافة"}</button><button class="btn ghost" type="button" id="cancelSlot">إلغاء</button>${slot ? `<button class="btn danger" type="button" id="deleteSlot">حذف</button>` : ""}</div></form></section>`;
     }
@@ -2205,8 +2335,10 @@
         state.planDay = state.slots.find(slot => slot.id === button.dataset.editSlot).weekday;
         openForm(button.dataset.editSlot);
       });
-      document.querySelectorAll("[data-plan-day]").forEach(button => button.onclick = () => { state.planDay = Number(button.dataset.planDay); render(); });
-      on("newSlot", () => openForm("new"));
+      document.querySelectorAll("[data-plan-day]").forEach(button => button.onclick = () => { state.planDay = Number(button.dataset.planDay); state.planWeek = false; render(); });
+      document.querySelectorAll("[data-plan-week]").forEach(button => button.onclick = () => { state.planWeek = Boolean(button.dataset.planWeek); render(); });
+      document.querySelectorAll("[data-slot-done]").forEach(button => button.onclick = () => void toggleSlot(button.dataset.slotDone));
+      document.querySelectorAll("#newSlot, [data-new-slot]").forEach(button => button.onclick = () => openForm("new"));
       const form = document.getElementById("slotForm"), id = state.slotForm, draftKey = `slot-${id}`;
       if (!form) return;
       bindDraft(form, draftKey);
@@ -2238,7 +2370,7 @@
       });
       form.addEventListener("submit", event => {
         event.preventDefault();
-        const picked = days(), row = { subject_id: form.elements.subject_id.value || null, starts_at: form.elements.starts_at.value, minutes: Number(form.elements.minutes.value) };
+        const picked = days(), row = { subject_id: form.elements.subject_id.value || null, starts_at: form.elements.starts_at.value, minutes: Number(form.elements.minutes.value), note: form.elements.note.value.trim() };
         if (!picked.length) return notify("اختر يومًا واحدًا على الأقل.", "error");
         const clash = clashingSlot(picked, row.starts_at, row.minutes, id);
         if (clash && !confirm(`هذا الوقت يتداخل مع ${subjectName(clash.subject_id) || "مذاكرة عامة"} يوم ${WEEKDAYS[clash.weekday]} الساعة ${clockLabel(slotStart(clash))}. هل تريد الحفظ؟`)) return;
@@ -2277,7 +2409,7 @@
       const exams = state.exams.filter(exam => localDay(new Date(exam.exam_at)) === day);
       const tasks = state.tasks.filter(task => task.due_date === day).sort((a, b) => Boolean(a.done_at) - Boolean(b.done_at));
       // الجدول أسبوعي ومتكرر، فلا يُعرض على أيام مضت.
-      const slots = day === localDay() ? todaySlots() : day > localDay() ? slotsOf(asDate(day).getDay()) : [];
+      const slots = day === localDay() ? todaySlots() : day > localDay() ? slotsFor(day) : [];
       return `<section class="card"><h3 style="margin-bottom:2px">${esc(dueLabel(day))}</h3><p class="muted small" style="margin-top:0">${esc(asDate(day).toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }))}</p>
           ${exams.map(exam => `<div class="item row"><span><span class="pill">اختبار</span> <strong>${esc(exam.title)}</strong><br><span class="muted small">${esc(exam.subject)}</span></span><span class="muted small">${esc(new Date(exam.exam_at).toLocaleTimeString("ar", { hour: "numeric", minute: "2-digit" }))}</span></div>`).join("")}
           ${slots.map(slotRow).join("")}
@@ -3059,6 +3191,7 @@
       bindStats();
       on("openHistory", () => { state.history = {}; render(); scrollTo(0, 0); });
       document.querySelectorAll("[data-attempt]").forEach(button => button.onclick = () => void openAttempt(button.dataset.attempt));
+      document.querySelectorAll("[data-delete-attempt]").forEach(button => button.onclick = () => void deleteAttempt(button.dataset.deleteAttempt));
       document.querySelectorAll("[data-history-all]").forEach(button => button.onclick = () => { state.history.all = Boolean(button.dataset.historyAll); render(); });
       document.getElementById("quizSubject")?.addEventListener("change", event => { state.quizSetup.subject = event.target.value; state.quizSetup.unit = ""; render(); });
       document.getElementById("quizUnit")?.addEventListener("change", event => { state.quizSetup.unit = event.target.value; render(); });
