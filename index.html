@@ -163,6 +163,11 @@
     .hit > span:last-child { min-width: 0; overflow-wrap: anywhere; } .hit .hex { width: 34px; height: 38px; }
     .shared-card summary { cursor: pointer; font-weight: 600; } .shared-card p { margin-bottom: 0; }
     .summary-text u, .format-bar u { text-decoration: underline 2px #ff3131; text-underline-offset: 6px; text-decoration-skip-ink: none; }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+    .choice { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+    .choice b { color: var(--muted); } .choice span { flex: 1; min-width: 0; } .choice i { font-style: normal; font-weight: 700; }
+    .choice.right { border-color: var(--green); background: color-mix(in srgb, var(--green) 18%, var(--card)); box-shadow: 0 0 14px color-mix(in srgb, var(--green) 55%, transparent); color: var(--green); font-weight: 700; } .choice.right b { color: inherit; }
+    .figure { display: block; max-width: 100%; height: auto; margin: 10px auto; }
     .summary-text > h3 { scroll-margin-top: 16px; } .toc { margin-top: 14px; } .toc summary { cursor: pointer; font-weight: 600; } .toc button { display: block; padding: 8px 0; text-align: start; white-space: normal; }
     textarea.summary-body { min-height: 320px; line-height: 1.9; }
     .share-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -825,7 +830,7 @@
     // النصوص الطويلة تُحمّل عند الحاجة فقط وتبقى في الذاكرة حتى يتغير الملخص.
     const summaryBodies = new Map(), SUMMARY_FILE_LIMIT = 20 * 1048576;
     const summaryBody = summary => { const saved = summaryBodies.get(summary.id); return saved?.at === summary.updated_at ? saved.body : null; };
-    const plainSummary = body => plainNote(body).replace(/==(.+?)==/g, "$1");
+    const plainSummary = body => plainNote(body).replace(/==(.+?)==/g, "$1").replace(/^\[رسم: .+\]\n?/gm, "");
     const summaryFileNote = summary => `${summary.file_mime.startsWith("image/") ? "صورة" : "PDF"} · ${sizeLabel(summary.file_size)}`;
     let summaryLoading = null;
     async function loadSummaryBodies(summaries) {
@@ -2237,7 +2242,12 @@
         const html = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
         return byLanguage ? html.replace(/==(.+?)==/g, "<u>$1</u>") : html; // الخط الأحمر في الملخصات فقط.
       };
-      return body.split("\n").map((line, index) => {
+      // أسطر الخيارات المتتالية (أ) … (د) تصير شبكة، والسطر الذي يبدأ بعلامة ✓ هو الإجابة الصحيحة.
+      const choice = line => byLanguage && line?.match(/^(✓ )?([أبجد])\) (.+)$/), lines = body.split("\n");
+      return lines.map((line, index) => {
+        const option = choice(line), figure = byLanguage && line.match(/^\[رسم: ([a-z0-9]+\/[a-z0-9-]+) \| (.+)\]$/);
+        if (option) return `${choice(lines[index - 1]) ? "" : '<div class="choices">'}<div class="choice ${option[1] ? "right" : ""}"><b>${option[2]}</b><span>${bold(option[3])}</span>${option[1] ? '<i role="img" aria-label="الإجابة الصحيحة">✓</i>' : ""}</div>${choice(lines[index + 1]) ? "" : "</div>"}`;
+        if (figure) return `<img class="figure" src="figures/${figure[1]}.svg" alt="${esc(figure[2])}" loading="lazy">`;
         const rest = bold(line.slice(2));
         if (line.startsWith("# ")) return `<h3${dir(line)}>${rest}</h3>`;
         if (line.startsWith("• ")) return `<div class="bullet"${dir(line)}>${rest}</div>`;
