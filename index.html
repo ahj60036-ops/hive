@@ -1150,6 +1150,13 @@
     // سؤال صح وخطأ له خياران فقط، وبقية الأسئلة أربعة.
     const TRUE_FALSE = ["صح", "خطأ"];
     const isTrueFalse = question => question.choices.length === 2;
+    // السطر [رسم: مجلد/اسم | وصف] يظهر رسمة من figures، في الملخصات وفي آخر نص السؤال.
+    function figureView(line) {
+      const figure = line.match(/^\[رسم: ([a-z0-9]+\/[a-z0-9-]+) \| (.+)\]$/);
+      return figure ? `<img class="figure" src="figures/${figure[1]}.svg" alt="${esc(figure[2])}" loading="lazy">` : "";
+    }
+    const questionFigure = text => figureView(text.split("\n").at(-1));
+    const questionTitle = text => questionFigure(text) ? text.split("\n").slice(0, -1).join("\n") : text;
     function showQuestionKind(form) {
       const trueFalse = form.elements.kind.value === "tf";
       document.getElementById("mcqFields").hidden = trueFalse;
@@ -1178,7 +1185,7 @@
     function questionListView(questions) {
       return questions.length ? questions.map(question => `<article class="item">
           <div class="row">${subjectPill(question.subject, lessonName(question))}<span class="muted small">أضافه ${esc(question.author_name || "المجموعة")}</span></div>
-          <p><strong>${esc(question.question_text)}</strong></p>
+          <p><strong>${esc(questionTitle(question.question_text))}</strong></p>${questionFigure(question.question_text)}
           ${isTrueFalse(question) ? `<p>صح أو خطأ: <strong>${esc(question.choices[question.correct_index])} ✓</strong></p>`
             : `<ol>${question.choices.map((choice, index) => `<li>${esc(choice)}${index === question.correct_index ? " ✓" : ""}</li>`).join("")}</ol>`}
           <p class="notice success"><strong>الشرح:</strong> ${esc(question.explanation)}</p>
@@ -1236,7 +1243,7 @@
       return `<section class="card"><h2>اختبار جديد</h2>
         <label class="field">المادة<select id="quizSubject"><option value="">كل المواد</option>${subjectOptions(subject)}</select></label>
         <div class="field">نوع الأسئلة<div class="segment" style="margin:0">${kinds.map(([value, label]) => `<button data-quiz-kind="${value}" aria-pressed="${kind === value}" class="${kind === value ? "active" : ""}">${label}</button>`).join("")}</div></div>
-        ${available ? `<div class="field">عدد الأسئلة<div class="segment" style="margin:0">${counts.map(count => `<button data-quiz-count="${count}" aria-pressed="${count === selected}" class="${count === selected ? "active" : ""}">${count === available ? `الكل (${count})` : count}</button>`).join("")}</div></div>`
+        ${available ? `<div class="field">عدد الأسئلة<div class="segment" style="margin:0">${counts.map(count => `<button data-quiz-count="${count}" aria-pressed="${count === selected}" class="${count === selected ? "active" : ""}">${count === quizPool().length ? `الكل (${count})` : count}</button>`).join("")}</div></div>`
           : `<div class="notice">لا توجد أسئلة من هذا النوع في ${subject ? esc(subject) : "البنك"} بعد. أضفها من صفحة الأسئلة.</div>`}
         <button class="btn full" id="startQuiz" ${available ? "" : "disabled"}>ابدأ الاختبار</button>
         <p class="muted small">نقطة لكل سؤال تجيبه صح، مرة واحدة في الأسبوع.</p></section>
@@ -1259,7 +1266,7 @@
       if (!details) return `${head}<section class="card"><div class="empty">جارٍ التحميل…</div></section>`;
       const wrong = details.filter(item => item.answer !== item.correct), shown = all ? details : wrong;
       return `${head}<div class="segment"><button data-history-all="" class="${all ? "" : "active"}">أخطائي (${wrong.length})</button><button data-history-all="1" class="${all ? "active" : ""}">كل الأسئلة (${details.length})</button></div>
-        <section class="card">${shown.map(item => `<article class="item">${subjectPill(item.subject)}<p><strong>${esc(item.question)}</strong></p>
+        <section class="card">${shown.map(item => `<article class="item">${subjectPill(item.subject)}<p><strong>${esc(questionTitle(item.question))}</strong></p>${questionFigure(item.question)}
           ${item.answer === item.correct ? "" : `<p class="late">إجابتك: ${item.answer == null ? "لم تُجب قبل انتهاء الوقت" : esc(item.choices[item.answer])}</p>`}
           <p class="notice success"><strong>الإجابة الصحيحة: ${esc(item.choices[item.correct])}</strong><br>${esc(item.explanation)}</p></article>`).join("") || `<div class="empty">أحسنت، لا أخطاء في هذا الاختبار.</div>`}</section>`;
     }
@@ -1988,8 +1995,8 @@
           if (task.done_at) document.querySelector("main details").open = true;
         } }))],
         ["الاختبارات", EXAMS, state.exams.map(exam => ({ title: exam.title, subject: exam.subject, note: `${exam.subject} · ${formatDate(exam.exam_at)}`, open: () => openTab(EXAMS) }))],
-        ["بنك الأسئلة", BANK, state.questions.map(question => ({ title: question.question_text, text: isTrueFalse(question) ? "" : question.choices.join("، "), subject: question.subject, note: question.subject, open: () => {
-          state.search = question.question_text; state.filter = ""; state.lessonFilter = ""; openTab(BANK);
+        ["بنك الأسئلة", BANK, state.questions.map(question => ({ title: questionTitle(question.question_text), text: isTrueFalse(question) ? "" : question.choices.join("، "), subject: question.subject, note: question.subject, open: () => {
+          state.search = questionTitle(question.question_text); state.filter = ""; state.lessonFilter = ""; openTab(BANK);
         } }))]
       ].map(([name, page, items]) => ({ name, page, items: items.filter(match) })).filter(group => group.items.length);
     }
@@ -2245,9 +2252,9 @@
       // أسطر الخيارات المتتالية (أ) … (د) تصير شبكة، والسطر الذي يبدأ بعلامة ✓ هو الإجابة الصحيحة.
       const choice = line => byLanguage && line?.match(/^(✓ )?([أبجد])\) (.+)$/), lines = body.split("\n");
       return lines.map((line, index) => {
-        const option = choice(line), figure = byLanguage && line.match(/^\[رسم: ([a-z0-9]+\/[a-z0-9-]+) \| (.+)\]$/);
+        const option = choice(line), figure = byLanguage && figureView(line);
         if (option) return `${choice(lines[index - 1]) ? "" : '<div class="choices">'}<div class="choice ${option[1] ? "right" : ""}"><b>${option[2]}</b><span>${bold(option[3])}</span>${option[1] ? '<i role="img" aria-label="الإجابة الصحيحة">✓</i>' : ""}</div>${choice(lines[index + 1]) ? "" : "</div>"}`;
-        if (figure) return `<img class="figure" src="figures/${figure[1]}.svg" alt="${esc(figure[2])}" loading="lazy">`;
+        if (figure) return figure;
         const rest = bold(line.slice(2));
         if (line.startsWith("# ")) return `<h3${dir(line)}>${rest}</h3>`;
         if (line.startsWith("• ")) return `<div class="bullet"${dir(line)}>${rest}</div>`;
@@ -2674,7 +2681,7 @@
       return `<section class="card"><div class="row">${subjectPill(question.subject)}
         <div class="actions"><span class="muted">السؤال ${state.quiz.index + 1} من ${total}</span>${state.quiz.deadline ? '<span class="timer" id="quizTimer"></span>' : ""}</div></div>
         ${progressBar({ done: state.quiz.index + 1, total })}
-        <h2 style="margin-top:18px">${esc(question.question_text)}</h2>
+        <h2 style="margin-top:18px">${esc(questionTitle(question.question_text))}</h2>${questionFigure(question.question_text)}
         <div class="options ${isTrueFalse(question) ? "two" : ""}">${question.choices.map((choice, index) => `<button class="option ${answer === index ? "selected" : ""} ${answer !== undefined && index === question.correct_index ? "correct" : ""}" data-answer="${index}" ${answer !== undefined ? "disabled" : ""}>${esc(choice)}</button>`).join("")}</div>
         ${answer !== undefined ? `<div class="notice ${answer === question.correct_index ? "success" : "error"}"><strong>${answer === question.correct_index ? "إجابة صحيحة!" : `الإجابة الصحيحة: ${esc(question.choices[question.correct_index])}`}</strong><br>${esc(question.explanation)}</div>` : ""}
         <div class="row"><button class="btn ghost" id="prevQuestion" ${state.quiz.index === 0 ? "disabled" : ""}>السابق</button><span class="spacer"></span>
@@ -2710,7 +2717,7 @@
         <p class="muted small">هذه القائمة خاصة بحسابك ولا يراها بقية الأعضاء.</p>
         ${questions.length ? questions.map(question => `<article class="item"><div class="row">${subjectPill(question.subject)}
           <button class="btn secondary small" data-remove-review="${question.id}">إزالة من المراجعة</button></div>
-          <p><strong>${esc(question.question_text)}</strong></p>
+          <p><strong>${esc(questionTitle(question.question_text))}</strong></p>${questionFigure(question.question_text)}
           <p class="notice success">الإجابة الصحيحة: ${esc(question.choices[question.correct_index])}<br><strong>الشرح:</strong> ${esc(question.explanation)}</p>
         </article>`).join("") : `<div class="empty">لا توجد أسئلة للمراجعة حاليًا.</div>`}
       </section>`;
