@@ -346,7 +346,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { summaries: [], summaryId: null, summaryForm: null, summaryUrl: null, rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { loaded: false, offline: false, offlineId: null, summaries: [], summaryId: null, summaryForm: null, summaryUrl: null, rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", unit: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -415,7 +415,7 @@
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
       state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.summaries = []; state.summaryId = null; state.summaryForm = null; state.summaryUrl = null; summaryBodies.clear(); state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
-      try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
+      try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); localStorage.removeItem(OFFLINE_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
       if (!form) return;
@@ -546,7 +546,8 @@
       state.done = new Set(progress.data.map(row => row.lesson_id));
       if (state.subjectId && !currentSubject()) { state.subjectId = null; state.managing = false; }
       if (state.filter && !state.subjects.some(subject => subject.name === state.filter)) state.filter = "";
-      if (state.lessonFilter && !state.lessons.some(lesson => lesson.id === state.lessonFilter)) state.lessonFilter = "";
+      if (state.lessonFilter && ![...state.lessons.map(lesson => lesson.id), ...state.units.map(unit => `unit:${unit.id}`)].includes(state.lessonFilter)) state.lessonFilter = "";
+      if (state.quizSetup.unit && !state.units.some(unit => unit.id === state.quizSetup.unit)) state.quizSetup.unit = "";
       const questionIds = new Set(state.questions.map(question => question.id));
       if (state.editingQuestion && !questionIds.has(state.editingQuestion)) {
         delete state.drafts[state.editingQuestion];
@@ -592,9 +593,14 @@
     async function loadAndRender() {
       try {
         await Promise.all([refreshData(), refreshAdmin()]);
+        if (!state.user) return;
+        state.loaded = true; state.offline = false;
         render();
+        void syncOffline().catch(error => console.warn("Could not refresh the offline summaries.", error));
       } catch (error) {
-        showError(error);
+        // لم يُحمّل شيء بعد: صفحة الملخصات المحفوظة أنفع من صفحة فارغة.
+        if (!state.loaded && state.user && isNetworkError(error)) state.offline = true;
+        else showError(error);
         render();
       }
     }
@@ -772,11 +778,16 @@
     const progressBar = ({ done, total }) => `<span class="bar"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span>`;
     const termSwitch = terms => `<div class="segment">${terms.map(term => `<button data-term="${term}" class="${state.settings.term === term ? "active" : ""}">${TERMS[term]}</button>`).join("")}</div>`;
     const subjectOptions = selected => state.subjects.map(subject => `<option ${selected === subject.name ? "selected" : ""}>${esc(subject.name)}</option>`).join("");
-    function lessonOptions(subjectName, selected, term) {
+    // مع withUnits يمكن اختيار الوحدة نفسها، وقيمتها "unit:" ثم رقمها.
+    function lessonOptions(subjectName, selected, term, withUnits) {
       const subject = state.subjects.find(item => item.name === subjectName);
       if (!subject) return "";
-      return unitsOf(subject.id, term).sort((a, b) => a.term - b.term || a.position - b.position).map(unit =>
-        `<optgroup label="${esc(`${TERMS[unit.term]} — ${unit.name}`)}">${lessonsOf(unit.id).map(lesson => `<option value="${lesson.id}" ${selected === lesson.id ? "selected" : ""}>${esc(lesson.name)}</option>`).join("")}</optgroup>`).join("");
+      const option = (value, label) => `<option value="${value}" ${selected === value ? "selected" : ""}>${esc(label)}</option>`;
+      return unitsOf(subject.id, term).sort((a, b) => a.term - b.term || a.position - b.position).map(unit => {
+        const lessons = lessonsOf(unit.id).map(lesson => option(lesson.id, lesson.name)).join("");
+        const whole = withUnits ? option(`unit:${unit.id}`, unit.name) : "";
+        return lessons ? `<optgroup label="${esc(`${TERMS[unit.term]} — ${unit.name}`)}">${whole}${lessons}</optgroup>` : whole;
+      }).join("");
     }
 
     function subjectsView() {
@@ -808,19 +819,22 @@
       if (state.summaryId) return summaryView(subject);
       const units = unitsOf(subject.id, term);
       const managing = state.isAdmin && state.managing;
+      // وحدات لها أسئلة ولم تُضف دروسها بعد: تُجمع في قائمة واحدة قصيرة.
+      const quizOnly = managing ? [] : units.filter(unit => !lessonsOf(unit.id).length && unitQuestions(unit.id));
       const questionCount = state.questions.filter(question => question.subject === subject.name).length;
       return `<div class="page-head"><button class="link small" id="backToSubjects">› كل المواد</button>
           <div class="row"><div class="brand">${hexIcon("المواد", subjectColor(subject.id))}<h2>${esc(subject.name)}</h2></div>${state.isAdmin ? `<button class="btn ${managing ? "" : "ghost"} small" id="manageToggle">${managing ? "تم" : "تعديل"}</button>` : ""}</div></div>
         ${managing ? subjectFormView(subject) : ""}
         ${subject.terms.length > 1 ? termSwitch(subject.terms) : `<p class="muted small page-head">${TERMS[term]}</p>`}
         ${summaryListView(subject.id, term)}
-        ${units.map(unit => {
+        ${quizOnly.length ? `<section class="card"><h3>اختبر نفسك في وحدة</h3>${quizOnly.map(unit => `<button class="item row menu-item" data-quiz-unit="${unit.id}"><span style="flex:1;min-width:0">${esc(unit.name)}</span><span class="pill">${questionsLabel(unitQuestions(unit.id))}</span></button>`).join("")}</section>` : ""}
+        ${units.filter(unit => !quizOnly.includes(unit)).map(unit => {
           const lessons = lessonsOf(unit.id), progress = progressOf([unit]);
           return `<section class="card"><div class="row"><h3 style="margin:0">${esc(unit.name)}</h3>${managing
             ? `<div class="actions"><button class="btn ghost small" data-rename="units:${unit.id}">تسمية</button><button class="btn danger small" data-remove="units:${unit.id}">حذف</button></div>`
             : `<span class="pill">${progress.done} من ${progress.total}</span>`}</div>
             ${lessons.map(lesson => lessonRow(lesson, managing)).join("") || `<div class="empty">لا توجد دروس في هذه الوحدة.</div>`}
-            ${managing ? `<button class="btn secondary small" data-add-lessons="${unit.id}" style="margin-top:12px">+ دروس لهذه الوحدة</button>` : ""}</section>`;
+            ${managing ? `<button class="btn secondary small" data-add-lessons="${unit.id}" style="margin-top:12px">+ دروس لهذه الوحدة</button>` : unitQuestions(unit.id) ? `<button class="btn secondary small" data-quiz-unit="${unit.id}" style="margin-top:12px">اختبرني في الوحدة (${unitQuestions(unit.id)})</button>` : ""}</section>`;
         }).join("")}
         ${units.length || managing ? "" : `<section class="card"><div class="empty">لم تُضف وحدات ${TERMS[term]} بعد.${state.isAdmin ? " اضغط «تعديل» لإضافتها." : ""}</div></section>`}
         ${managing ? unitFormView(term) : `<button class="btn secondary full" data-questions-of="">أسئلة المادة (${questionCount})</button><button class="btn secondary full" id="subjectFiles" style="margin-top:10px">ملفاتي في المادة (${state.files.filter(file => file.subject_id === subject.id).length})</button>`}`;
@@ -832,9 +846,63 @@
     const summaryBody = summary => { const saved = summaryBodies.get(summary.id); return saved?.at === summary.updated_at ? saved.body : null; };
     const plainSummary = body => plainNote(body).replace(/==(.+?)==/g, "$1").replace(/^\[رسم: .+\]\n?/gm, "");
     const summaryFileNote = summary => `${summary.file_mime.startsWith("image/") ? "صورة" : "PDF"} · ${sizeLabel(summary.file_size)}`;
+    // نسخة على الجهاز من الملخصات التي فتحها العضو، تُقرأ بدون إنترنت وتُحذف عند الخروج.
+    const OFFLINE_KEY = "hive-offline-v1", canWorkOffline = "serviceWorker" in navigator;
+    function offlineSummaries(userId) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "null");
+        return saved && (!userId || saved.userId === userId) ? saved.items : [];
+      } catch (error) { console.warn("Could not read the offline summaries.", error); return []; }
+    }
+    function storeOffline(items) {
+      try { localStorage.setItem(OFFLINE_KEY, JSON.stringify({ userId: state.user.id, items })); return true; }
+      catch (error) { console.warn("Could not save the summary offline.", error); return false; }
+    }
+    function keepOffline(urls) {
+      if (canWorkOffline) navigator.serviceWorker.ready.then(({ active }) => active.postMessage({ keep: urls.map(url => new URL(url, location.href).href) })).catch(() => {});
+    }
+    const isOffline = summary => canWorkOffline && offlineSummaries(state.user.id).some(item => item.id === summary.id && item.at === summary.updated_at);
+    function saveOffline(summary) {
+      const body = summaryBody(summary);
+      if (!canWorkOffline || !body?.trim() || isOffline(summary)) return false;
+      const item = { id: summary.id, subject: subjectName(summary.subject_id), term: summary.term, title: summary.title, body, at: summary.updated_at };
+      keepOffline([...body.matchAll(/^\[رسم: ([a-z0-9]+\/[a-z0-9-]+) \|/gm)].map(match => `figures/${match[1]}.svg`));
+      return storeOffline([...offlineSummaries(state.user.id).filter(old => old.id !== summary.id), item]);
+    }
+    // بعد كل تحميل: يُحذف ما حذفه المشرف، ويُحدّث ما عدّله.
+    async function syncOffline() {
+      const items = offlineSummaries(state.user.id);
+      const kept = items.filter(item => state.summaries.some(summary => summary.id === item.id));
+      if (kept.length < items.length) storeOffline(kept);
+      const changed = state.summaries.filter(summary => kept.some(item => item.id === summary.id && item.at !== summary.updated_at));
+      if (!changed.length) return;
+      const userId = state.user.id;
+      await loadSummaryBodies(changed);
+      if (state.user?.id === userId) changed.forEach(saveOffline);
+    }
+    const isNetworkError = error => !navigator.onLine || /fetch|network|load failed/i.test(`${error?.name} ${error?.message}`);
+    function offlineView() {
+      const items = offlineSummaries(state.user?.id), open = items.find(item => item.id === state.offlineId);
+      app.innerHTML = `<main class="wrap"><header class="topbar"><div class="brand"><img class="brand-icon" src="icons/logo.svg" alt=""><div><h1>Hive</h1><div class="welcome">بدون إنترنت</div></div></div></header>
+        ${open ? `<div class="page-head"><button class="link small" id="offlineBack">› الملخصات المحفوظة</button></div>
+          <section class="card"><h2 style="margin:0;overflow-wrap:anywhere">${esc(open.title)}</h2><p class="muted small" style="margin-bottom:0">${esc(`${open.subject} · ${TERMS[open.term]}`)}</p>
+          <div class="note-text summary-text">${noteText(open.body, true, true)}</div></section>`
+        : `<section class="card"><h2>لا يوجد اتصال</h2><p class="muted">${items.length ? "تقدر تقرأ الملخصات المحفوظة على جهازك. بقية التطبيق يرجع مع الإنترنت." : "لا توجد ملخصات محفوظة على جهازك. أي ملخص تفتحه مع الإنترنت يُحفظ هنا تلقائيًا."}</p>
+          ${items.map(item => `<button class="hit item" data-offline="${item.id}">${hexIcon(NOTES)}<span><strong>${esc(item.title)}</strong><br><span class="muted small">${esc(`${item.subject} · ${TERMS[item.term]}`)}</span></span></button>`).join("")}
+          <button class="btn full" id="offlineRetry" style="margin-top:14px">إعادة المحاولة</button></section>`}</main>`;
+      const go = id => { state.offlineId = id; offlineView(); scrollTo(0, 0); };
+      document.querySelectorAll("[data-offline]").forEach(button => button.onclick = () => go(button.dataset.offline));
+      on("offlineBack", () => go(null));
+      on("offlineRetry", () => location.reload());
+    }
     let summaryLoading = null;
     async function loadSummaryBodies(summaries) {
       await summaryLoading?.catch(() => {}); // لا يُطلب النص نفسه مرتين.
+      const saved = offlineSummaries(state.user.id);
+      summaries.forEach(summary => {
+        const copy = saved.find(item => item.id === summary.id && item.at === summary.updated_at);
+        if (copy && summaryBody(summary) === null) summaryBodies.set(summary.id, { body: copy.body, at: copy.at });
+      });
       const missing = summaries.filter(summary => summaryBody(summary) === null);
       if (!missing.length) return false;
       const request = summaryLoading = (async () => {
@@ -855,7 +923,8 @@
       const link = state.summaryUrl?.path === summary.file_path ? state.summaryUrl : null, headings = (body || "").split("\n").filter(line => line.startsWith("# ")).map(line => plainSummary(line));
       return `<div class="page-head"><button class="link small" id="backToSubject">› ${esc(subject.name)}</button></div>
         <section class="card"><div class="row"><h2 style="margin:0;overflow-wrap:anywhere;min-width:0">${esc(summary.title)}</h2>${state.isAdmin ? `<button class="btn secondary small" id="editSummary">تعديل</button>` : ""}</div>
-          <p class="muted small" style="margin-bottom:0">${esc(`${TERMS[summary.term]} · ${formatDate(summary.updated_at)}`)}</p>
+          <p class="muted small" style="margin-bottom:0">${esc(`${TERMS[summary.term]} · ${formatDate(summary.updated_at)}`)}</p>${isOffline(summary) ? `
+          <p class="muted small" style="margin:6px 0 0">✓ محفوظ على جهازك للقراءة بدون إنترنت</p>` : ""}
           ${!summary.file_path ? "" : link?.failed ? `<p class="late">تعذّر فتح الملف الأصلي.</p>` : `<div class="actions file-actions">${link?.url ? `<a class="btn secondary" href="${esc(link.url)}" target="_blank" rel="noopener">فتح الملف الأصلي (${esc(summaryFileNote(summary))})</a>` : `<span class="muted small">جارٍ تجهيز الملف الأصلي…</span>`}</div>`}
           ${headings.length > 2 ? `<details class="toc"><summary>المحتويات</summary>${headings.map((heading, index) => `<button class="link small" data-jump="${index}">${esc(heading)}</button>`).join("")}</details>` : ""}
           ${body === null ? state.summaryFailed ? `<p class="late">تعذّر تحميل الملخص.</p><button class="btn secondary" id="retrySummary">إعادة المحاولة</button>` : `<div class="empty">جارٍ التحميل…</div>` : body.trim() ? `<div class="note-text summary-text">${noteText(body, true, true)}</div>` : `<p class="muted">الملخص في الملف الأصلي.</p>`}</section>`;
@@ -913,6 +982,7 @@
     function bindSummaries(subject) {
       if (!subject || state.tab !== "المواد") return;
       const id = state.summaryForm || state.summaryId, summary = state.summaries.find(item => item.id === id);
+      if (summary && !state.summaryForm && saveOffline(summary)) return render();
       if (summary && summaryBody(summary) === null && !state.summaryFailed) {
         const show = failed => { state.summaryFailed = failed; if (state.tab === "المواد" && (state.summaryForm || state.summaryId) === id) render(); };
         loadSummaryBodies([summary]).then(() => show(summaryBody(summary) === null), error => { console.warn("Could not load the summary.", error); show(true); });
@@ -1136,7 +1206,7 @@
         <form id="questionForm">
           <label class="field">نوع السؤال<select name="kind"><option value="mcq">اختيار من متعدد</option><option value="tf" ${kind === "tf" ? "selected" : ""}>صح أو خطأ</option></select></label>
           <label class="field">المادة<select name="subject" required>${subjectOptions(edited?.subject)}</select></label>
-          <label class="field" id="lessonField">الدرس (اختياري)<select name="lesson_id"></select></label>
+          <label class="field" id="lessonField">الوحدة أو الدرس (اختياري)<select name="lesson_id"></select></label>
           <label class="field">نص السؤال<textarea name="question_text" required maxlength="400">${esc(edited?.question_text)}</textarea></label>
           <div id="mcqFields"><div class="grid">${[0, 1, 2, 3].map(index => `<label class="field">الخيار ${["الأول", "الثاني", "الثالث", "الرابع"][index]}<input name="choice${index}" required maxlength="160" value="${esc(choices[index])}"></label>`).join("")}</div>
           <label class="field">الإجابة الصحيحة<select name="correct_index">${[0, 1, 2, 3].map(index => `<option value="${index}" ${edited?.correct_index === index ? "selected" : ""}>الخيار ${["الأول", "الثاني", "الثالث", "الرابع"][index]}</option>`).join("")}</select></label></div>
@@ -1167,7 +1237,7 @@
       const needle = state.search.trim().toLocaleLowerCase("ar");
       return state.questions.filter(question =>
         (!state.filter || question.subject === state.filter) &&
-        (!state.lessonFilter || question.lesson_id === state.lessonFilter) &&
+        (!state.lessonFilter || question.lesson_id === state.lessonFilter || `unit:${question.unit_id}` === state.lessonFilter) &&
         (!needle || `${question.question_text} ${question.subject} ${question.choices.join(" ")}`.toLocaleLowerCase("ar").includes(needle))
       );
     }
@@ -1177,7 +1247,7 @@
       return `<section class="card"><div class="row"><h2>بنك الأسئلة</h2><span class="pill" id="questionCount">${questions.length} سؤال</span></div>
         <label class="field">ابحث في الأسئلة<input id="questionSearch" type="search" value="${esc(state.search)}" placeholder="اكتب كلمة من السؤال أو الخيارات"></label>
         <label class="field">تصفية حسب المادة<select id="subjectFilter"><option value="">كل المواد</option>${subjectOptions(state.filter)}</select></label>
-        <label class="field" id="lessonFilterField">تصفية حسب الدرس<select id="lessonFilter"></select></label>
+        <label class="field" id="lessonFilterField">تصفية حسب الوحدة أو الدرس<select id="lessonFilter"></select></label>
         <div id="questionList">${questionListView(questions)}</div>
       </section>${questionFormView()}`;
     }
@@ -1195,11 +1265,12 @@
 
     function lessonName(question) {
       const lesson = state.lessons.find(item => item.id === question.lesson_id);
-      return lesson ? ` · ${esc(lesson.name)}` : "";
+      const place = lesson || state.units.find(item => item.id === question.unit_id);
+      return place ? ` · ${esc(place.name)}` : "";
     }
     // قائمة الدروس تتبع المادة المختارة، وتختفي إذا لم تكن لها دروس.
     function fillLessons(field, subjectName, selected, emptyLabel) {
-      const options = lessonOptions(subjectName, selected);
+      const options = lessonOptions(subjectName, selected, null, true);
       field.hidden = !options.includes("<option");
       field.querySelector("select").innerHTML = `<option value="">${emptyLabel}</option>${options}`;
     }
@@ -1221,14 +1292,47 @@
       return result;
     }
     function quizPool() {
-      const { subject, kind } = state.quizSetup;
-      return state.questions.filter(question => (!subject || question.subject === subject) && (!kind || isTrueFalse(question) === (kind === "tf")));
+      const { subject, unit, kind } = state.quizSetup;
+      return state.questions.filter(question => (!subject || question.subject === subject) && (!unit || question.unit_id === unit) && (!kind || isTrueFalse(question) === (kind === "tf")));
+    }
+    const unitQuestions = unitId => state.questions.filter(question => question.unit_id === unitId).length;
+    // وحدات المادة التي لها أسئلة فقط.
+    function quizUnits() {
+      const subject = state.subjects.find(item => item.name === state.quizSetup.subject);
+      return subject ? unitsOf(subject.id).filter(unit => unitQuestions(unit.id)).sort((a, b) => a.term - b.term || a.position - b.position) : [];
     }
     // الاختبار المنوّع: ثلث الأسئلة تقريبًا صح وخطأ إذا توفرت، والباقي اختيار من متعدد.
     function pickQuestions(pool, count) {
       const trueFalse = shuffle(pool.filter(isTrueFalse)), others = shuffle(pool.filter(question => !isTrueFalse(question)));
       const share = Math.min(trueFalse.length, Math.max(Math.round(count / 3), count - others.length));
       return shuffle([...trueFalse.slice(0, share), ...others.slice(0, count - share)]);
+    }
+    function startQuiz(questions, review = false) {
+      state.quiz = {
+        questions, review, index: 0, answers: [], submitted: false, submitting: false, score: 0,
+        deadline: state.settings.timerMinutes ? Date.now() + state.settings.timerMinutes * 60000 : null
+      };
+      render();
+    }
+    // اختبار من قائمة "أراجعها". ما يُجاب صح يخرج منها بعد حفظ النتيجة.
+    const REVIEW_QUIZ = 20;
+    const reviewQuestions = () => state.reviews.map(id => state.questions.find(question => question.id === id)).filter(Boolean);
+    const reviewQuizButton = () => `<button class="btn full" id="startReviewQuiz">اختبرني في أخطائي (${Math.min(reviewQuestions().length, REVIEW_QUIZ)})</button>`;
+    function startReviewQuiz() {
+      if (state.quiz && !state.quiz.submitted) {
+        if (state.quiz.submitting || !confirm("عندك اختبار لم تكمله. هل تلغيه وتبدأ اختبار أخطائك؟")) return;
+      }
+      const questions = shuffle(reviewQuestions()).slice(0, REVIEW_QUIZ);
+      state.quiz = null; state.history = null;
+      openTab("اختبار سريع");
+      startQuiz(questions, true);
+      scrollTo(0, 0);
+    }
+    async function clearReviewed(quiz) {
+      const right = quiz.questions.filter((question, index) => quiz.answers[index] === question.correct_index).map(question => question.id);
+      if (!right.length) return;
+      const { error } = await supabase.from("review_questions").delete().in("question_id", right).eq("user_id", state.user.id);
+      if (error) { console.warn("Could not update the review list.", error); quiz.reviewFailed = true; }
     }
     function quizCounts() {
       const available = Math.min(quizPool().length, MAX_QUIZ);
@@ -1238,15 +1342,17 @@
     }
     function quizSetupView() {
       const { available, counts, selected } = quizCounts();
-      const { subject, kind } = state.quizSetup;
+      const { subject, unit, kind } = state.quizSetup, units = quizUnits(), mistakes = reviewQuestions().length;
       const kinds = [["", "منوّع"], ["mcq", "اختيارات"], ["tf", "صح وخطأ"]];
       return `<section class="card"><h2>اختبار جديد</h2>
         <label class="field">المادة<select id="quizSubject"><option value="">كل المواد</option>${subjectOptions(subject)}</select></label>
+        ${units.length ? `<label class="field">الوحدة<select id="quizUnit"><option value="">كل الوحدات</option>${units.map(item => `<option value="${item.id}" ${unit === item.id ? "selected" : ""}>${esc(item.name)} (${unitQuestions(item.id)})</option>`).join("")}</select></label>` : ""}
         <div class="field">نوع الأسئلة<div class="segment" style="margin:0">${kinds.map(([value, label]) => `<button data-quiz-kind="${value}" aria-pressed="${kind === value}" class="${kind === value ? "active" : ""}">${label}</button>`).join("")}</div></div>
         ${available ? `<div class="field">عدد الأسئلة<div class="segment" style="margin:0">${counts.map(count => `<button data-quiz-count="${count}" aria-pressed="${count === selected}" class="${count === selected ? "active" : ""}">${count === quizPool().length ? `الكل (${count})` : count}</button>`).join("")}</div></div>`
-          : `<div class="notice">لا توجد أسئلة من هذا النوع في ${subject ? esc(subject) : "البنك"} بعد. أضفها من صفحة الأسئلة.</div>`}
+          : `<div class="notice">لا توجد أسئلة من هذا النوع في ${unit ? "هذه الوحدة" : subject ? esc(subject) : "البنك"} بعد. أضفها من صفحة الأسئلة.</div>`}
         <button class="btn full" id="startQuiz" ${available ? "" : "disabled"}>ابدأ الاختبار</button>
         <p class="muted small">نقطة لكل سؤال تجيبه صح، مرة واحدة في الأسبوع.</p></section>
+        ${mistakes ? `<section class="card"><h3>أخطائي</h3><p class="muted small">${questionsLabel(mistakes)} من أخطائك السابقة. ما تجيبه صح يخرج من القائمة.</p>${reviewQuizButton()}</section>` : ""}
         <section class="card"><div class="row"><h3 style="margin:0">سجل الاختبارات</h3>${state.attempts.length > 3 ? `<button class="link small" id="openHistory">عرض الكل</button>` : ""}</div>
           ${state.attempts.slice(0, 3).map(attemptRow).join("") || `<div class="empty">ستظهر هنا اختباراتك ودرجاتها.</div>`}</section>`;
     }
@@ -2674,8 +2780,8 @@
       if (state.quiz.submitted) return `<section class="card"><h2>انتهى الاختبار</h2>
         <div class="notice success"><strong>نتيجتك: ${state.quiz.score} من ${total}</strong><br>${state.quiz.points ? `أُضيفت ${countLabel(state.quiz.points, "نقطة واحدة", "نقطتان", "نقاط", "نقطة")} إلى لوحة هذا الأسبوع.` : "لم تُضف نقاط جديدة."}</div>
         ${state.quiz.points < state.quiz.score ? `<p class="muted small">الأسئلة التي أجبتها صح سابقًا هذا الأسبوع لا تُحتسب نقطتها مرة ثانية.</p>` : ""}
-        ${state.quiz.score < total ? `<p class="muted">الإجابات الخاطئة محفوظة في مراجعتك الخاصة.</p>` : ""}
-        <div class="actions"><button class="btn" id="newQuiz">اختبار جديد</button>${state.quiz.attemptId ? `<button class="btn secondary" data-attempt="${state.quiz.attemptId}">${state.quiz.score < total ? "راجع أخطاءك" : "راجع الأسئلة"}</button>` : ""}</div></section>`;
+        ${state.quiz.review ? `<p class="muted">${state.quiz.reviewFailed ? "تعذّر تحديث قائمة أخطائك، وبقيت كما هي." : reviewQuestions().length ? `باقي في أخطائك ${questionsLabel(reviewQuestions().length)}.` : "أحسنت! خلصت كل أخطائك."}</p>` : state.quiz.score < total ? `<p class="muted">الإجابات الخاطئة محفوظة في مراجعتك الخاصة.</p>` : ""}
+        <div class="actions"><button class="btn" id="newQuiz">اختبار جديد</button>${state.quiz.attemptId ? `<button class="btn secondary" data-attempt="${state.quiz.attemptId}">${state.quiz.score < total ? "راجع أخطاءك" : "راجع الأسئلة"}</button>` : ""}</div>${state.quiz.review && reviewQuestions().length ? `<div style="margin-top:10px">${reviewQuizButton()}</div>` : ""}</section>`;
       const question = state.quiz.questions[state.quiz.index];
       const answer = state.quiz.answers[state.quiz.index];
       return `<section class="card"><div class="row">${subjectPill(question.subject)}
@@ -2712,9 +2818,10 @@
     }
 
     function reviewView() {
-      const questions = state.reviews.map(id => state.questions.find(question => question.id === id)).filter(Boolean);
+      const questions = reviewQuestions();
       return `<section class="card"><h2>أسئلة أراجعها</h2>
         <p class="muted small">هذه القائمة خاصة بحسابك ولا يراها بقية الأعضاء.</p>
+        ${questions.length ? `${reviewQuizButton()}<p class="muted small">ما تجيبه صح يخرج من القائمة بعد إنهاء الاختبار.</p>` : ""}
         ${questions.length ? questions.map(question => `<article class="item"><div class="row">${subjectPill(question.subject)}
           <button class="btn secondary small" data-remove-review="${question.id}">إزالة من المراجعة</button></div>
           <p><strong>${esc(questionTitle(question.question_text))}</strong></p>${questionFigure(question.question_text)}
@@ -2829,6 +2936,7 @@
     }
 
     function render() {
+      if (state.offline) return offlineView();
       if (!state.user) return authView();
       if (state.tab === "الأعضاء" && !state.isAdmin) state.tab = "الرئيسية";
       let content = "";
@@ -2884,11 +2992,11 @@
       });
       document.getElementById("subjectFilter")?.addEventListener("change", event => { 
         state.filter = event.target.value; state.lessonFilter = "";
-        fillLessons(document.getElementById("lessonFilterField"), state.filter, "", "كل الدروس");
+        fillLessons(document.getElementById("lessonFilterField"), state.filter, "", "كل الوحدات");
         updateQuestionList();
       });
       const lessonFilterField = document.getElementById("lessonFilterField");
-      if (lessonFilterField) fillLessons(lessonFilterField, state.filter, state.lessonFilter, "كل الدروس");
+      if (lessonFilterField) fillLessons(lessonFilterField, state.filter, state.lessonFilter, "كل الوحدات");
       document.getElementById("lessonFilter")?.addEventListener("change", event => { state.lessonFilter = event.target.value; updateQuestionList(); });
       const questionForm = document.getElementById("questionForm");
       bindDraft(questionForm, state.editingQuestion || "new");
@@ -2896,20 +3004,21 @@
         const lessonField = document.getElementById("lessonField"), subjectSelect = questionForm.elements.subject;
         const draft = state.drafts[state.editingQuestion || "new"];
         const edited = state.questions.find(question => question.id === state.editingQuestion);
-        fillLessons(lessonField, subjectSelect.value, draft ? draft.lesson_id : edited?.lesson_id, "بدون درس");
+        fillLessons(lessonField, subjectSelect.value, draft ? draft.lesson_id : edited?.lesson_id || (edited?.unit_id ? `unit:${edited.unit_id}` : ""), "بدون تحديد");
         showQuestionKind(questionForm);
         questionForm.elements.kind.addEventListener("change", () => showQuestionKind(questionForm));
-        subjectSelect.addEventListener("change", () => fillLessons(lessonField, subjectSelect.value, "", "بدون درس"));
+        subjectSelect.addEventListener("change", () => fillLessons(lessonField, subjectSelect.value, "", "بدون تحديد"));
       }
       bindDraft(document.getElementById("examForm"), "exam");
       busyForms.forEach(id => document.querySelector(`#${id} [type="submit"]`)?.setAttribute("disabled", ""));
       document.getElementById("questionForm")?.addEventListener("submit", async event => {
         event.preventDefault();
         const form = event.currentTarget;
-        const trueFalse = form.elements.kind.value === "tf";
+        const trueFalse = form.elements.kind.value === "tf", place = form.elements.lesson_id.value;
         const row = {
           subject: form.elements.subject.value,
-          lesson_id: form.elements.lesson_id.value || null,
+          lesson_id: place && !place.startsWith("unit:") ? place : null,
+          unit_id: place.startsWith("unit:") ? place.slice(5) : null,
           question_text: form.elements.question_text.value.trim(),
           choices: trueFalse ? TRUE_FALSE : [0, 1, 2, 3].map(index => form.elements[`choice${index}`].value.trim()),
           correct_index: Number(form.elements[trueFalse ? "tf_answer" : "correct_index"].value),
@@ -2951,17 +3060,22 @@
       on("openHistory", () => { state.history = {}; render(); scrollTo(0, 0); });
       document.querySelectorAll("[data-attempt]").forEach(button => button.onclick = () => void openAttempt(button.dataset.attempt));
       document.querySelectorAll("[data-history-all]").forEach(button => button.onclick = () => { state.history.all = Boolean(button.dataset.historyAll); render(); });
-      document.getElementById("quizSubject")?.addEventListener("change", event => { state.quizSetup.subject = event.target.value; render(); });
+      document.getElementById("quizSubject")?.addEventListener("change", event => { state.quizSetup.subject = event.target.value; state.quizSetup.unit = ""; render(); });
+      document.getElementById("quizUnit")?.addEventListener("change", event => { state.quizSetup.unit = event.target.value; render(); });
+      document.querySelectorAll("[data-quiz-unit]").forEach(button => button.onclick = () => {
+        const unit = state.units.find(item => item.id === button.dataset.quizUnit);
+        state.quizSetup = { ...state.quizSetup, subject: subjectName(unit.subject_id), unit: unit.id, kind: "" };
+        // الاختبار الجاري يبقى كما هو، ولا يُلغى إلا بزر الإلغاء.
+        if (state.quiz?.submitted) state.quiz = null;
+        openTab("اختبار سريع");
+      });
+      on("startReviewQuiz", startReviewQuiz);
       document.querySelectorAll("[data-quiz-kind]").forEach(button => button.onclick = () => { state.quizSetup.kind = button.dataset.quizKind; render(); });
       document.querySelectorAll("[data-quiz-count]").forEach(button => button.onclick = () => { state.quizSetup.count = Number(button.dataset.quizCount); render(); });
       document.getElementById("startQuiz")?.addEventListener("click", () => {
         const { available, selected } = quizCounts();
         if (!available) return;
-        state.quiz = {
-          questions: pickQuestions(quizPool(), selected), index: 0, answers: [], submitted: false, submitting: false, score: 0,
-          deadline: state.settings.timerMinutes ? Date.now() + state.settings.timerMinutes * 60000 : null
-        };
-        render();
+        startQuiz(pickQuestions(quizPool(), selected));
       });
       document.querySelectorAll("[data-answer]").forEach(button => button.onclick = () => {
         if (state.quiz.submitting) return;
@@ -3086,6 +3200,7 @@
         state.quiz.score = data.score;
         state.quiz.points = data.points;
         state.quiz.attemptId = data.attempt_id;
+        if (state.quiz.review) await clearReviewed(state.quiz);
         state.quiz.submitted = true;
         await loadAndRender();
       } catch (error) {
@@ -3113,20 +3228,32 @@
       await sendSessions();
     }
 
+    if (canWorkOffline) {
+      // ما حُمّل قبل تشغيل sw.js يُرسل إليه ليحفظه.
+      navigator.serviceWorker.register("sw.js").then(() => keepOffline(performance.getEntriesByType("resource").map(entry => entry.name))).catch(error => console.warn("Offline mode is unavailable.", error));
+    }
+    addEventListener("online", () => { if (state.offline) location.reload(); });
+
     if (supabase) {
+      // بدون إنترنت قد يتأخر التحقق من الدخول، فلا ينتظره من عنده ملخصات محفوظة.
+      const showOffline = () => { if (!app.firstChild && offlineSummaries().length) { state.offline = true; render(); } };
+      if (!navigator.onLine) showOffline();
+      setTimeout(showOffline, 6000);
       supabase.auth.onAuthStateChange((_event, session) => {
         if (session?.user) setTimeout(() => void enterApp(session.user), 0);
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
           state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.summaries = []; state.summaryId = null; state.summaryForm = null; state.summaryUrl = null; summaryBodies.clear(); state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
+          if (_event === "SIGNED_OUT") { state.offline = false; state.loaded = false; localStorage.removeItem(OFFLINE_KEY); }
           if (wasSignedIn || !app.firstChild) render();
         }
       });
       supabase.auth.getSession().then(({ data, error }) => {
-        if (error) showError(error);
+        const offline = Boolean(error) && isNetworkError(error) && offlineSummaries().length > 0;
+        if (error && !offline) showError(error);
         if (data.session?.user) void enterApp(data.session.user);
-        else if (!app.firstChild) render();
+        else if (!app.firstChild || state.offline !== offline) { state.offline = offline; render(); }
       }).catch(showError);
     } else {
       render();
