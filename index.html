@@ -162,6 +162,7 @@
     .hit { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; line-height: 1.7; }
     .hit > span:last-child { min-width: 0; overflow-wrap: anywhere; } .hit .hex { width: 34px; height: 38px; }
     .shared-card summary { cursor: pointer; font-weight: 600; } .shared-card p { margin-bottom: 0; }
+    .summary-text u, .format-bar u { text-decoration: underline 2px #ff3131; text-underline-offset: 6px; text-decoration-skip-ink: none; }
     .summary-text > h3 { scroll-margin-top: 16px; } .toc { margin-top: 14px; } .toc summary { cursor: pointer; font-weight: 600; } .toc button { display: block; padding: 8px 0; text-align: start; white-space: normal; }
     textarea.summary-body { min-height: 320px; line-height: 1.9; }
     .share-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -824,6 +825,7 @@
     // النصوص الطويلة تُحمّل عند الحاجة فقط وتبقى في الذاكرة حتى يتغير الملخص.
     const summaryBodies = new Map(), SUMMARY_FILE_LIMIT = 20 * 1048576;
     const summaryBody = summary => { const saved = summaryBodies.get(summary.id); return saved?.at === summary.updated_at ? saved.body : null; };
+    const plainSummary = body => plainNote(body).replace(/==(.+?)==/g, "$1");
     const summaryFileNote = summary => `${summary.file_mime.startsWith("image/") ? "صورة" : "PDF"} · ${sizeLabel(summary.file_size)}`;
     let summaryLoading = null;
     async function loadSummaryBodies(summaries) {
@@ -845,7 +847,7 @@
     }
     function summaryView(subject) {
       const summary = state.summaries.find(item => item.id === state.summaryId), body = summaryBody(summary);
-      const link = state.summaryUrl?.path === summary.file_path ? state.summaryUrl : null, headings = (body || "").split("\n").filter(line => line.startsWith("# ")).map(line => plainNote(line));
+      const link = state.summaryUrl?.path === summary.file_path ? state.summaryUrl : null, headings = (body || "").split("\n").filter(line => line.startsWith("# ")).map(line => plainSummary(line));
       return `<div class="page-head"><button class="link small" id="backToSubject">› ${esc(subject.name)}</button></div>
         <section class="card"><div class="row"><h2 style="margin:0;overflow-wrap:anywhere;min-width:0">${esc(summary.title)}</h2>${state.isAdmin ? `<button class="btn secondary small" id="editSummary">تعديل</button>` : ""}</div>
           <p class="muted small" style="margin-bottom:0">${esc(`${TERMS[summary.term]} · ${formatDate(summary.updated_at)}`)}</p>
@@ -859,7 +861,7 @@
       if (body === null) return `${back}<section class="card">${state.summaryFailed ? `<p class="late">تعذّر تحميل الملخص.</p><button class="btn secondary" id="retrySummary">إعادة المحاولة</button>` : `<div class="empty">جارٍ التحميل…</div>`}</section>`;
       return `${back}<section class="card"><form id="summaryForm">
         <label class="field">العنوان<input name="title" required maxlength="120" value="${esc(summary?.title)}"></label>
-        <div class="field"><label for="summaryBody">نص الملخص</label><div class="format-bar">${[["# ", "عنوان"], ["bold", "<strong>عريض</strong>"], ["• ", "• نقاط"]].map(([kind, label]) => `<button type="button" data-summary-format="${kind}">${label}</button>`).join("")}</div>
+        <div class="field"><label for="summaryBody">نص الملخص</label><div class="format-bar">${[["# ", "عنوان"], ["bold", "<strong>عريض</strong>"], ["red", "<u>خط أحمر</u>"], ["• ", "• نقاط"]].map(([kind, label]) => `<button type="button" data-summary-format="${kind}">${label}</button>`).join("")}</div>
           <textarea class="summary-body" id="summaryBody" name="body" maxlength="100000">${esc(body)}</textarea></div>
         ${summary?.file_path ? `<label class="pick"><input type="checkbox" name="drop"><span>حذف الملف الأصلي</span><span class="muted small">${esc(summaryFileNote(summary))}</span></label>` : ""}
         <label class="field">${summary?.file_path ? "استبدال الملف الأصلي" : "الملف الأصلي"} (اختياري)، حتى 20 ميجا<input name="file" type="file" accept="image/*,application/pdf"></label>
@@ -1966,7 +1968,7 @@
           const unit = state.units.find(item => item.id === lesson.unit_id);
           return { title: lesson.name, subject: unit?.subject_id, note: `${subjectName(unit?.subject_id)} · ${unit?.name || ""}`, open: () => openSubject(unit.subject_id, unit.term) };
         })],
-        ["الملخصات", "المواد", state.summaries.map(summary => ({ title: summary.title, text: plainNote(summaryBody(summary) || ""), subject: summary.subject_id, note: `${subjectName(summary.subject_id)} · ${TERMS[summary.term]}`, open: () => {
+        ["الملخصات", "المواد", state.summaries.map(summary => ({ title: summary.title, text: plainSummary(summaryBody(summary) || ""), subject: summary.subject_id, note: `${subjectName(summary.subject_id)} · ${TERMS[summary.term]}`, open: () => {
           openSubject(summary.subject_id, summary.term); state.summaryId = summary.id; state.summaryFailed = false; render();
         } }))],
         ["الملاحظات", NOTES, state.notes.map(note => ({ title: note.title, text: plainNote(note.body), subject: note.subject_id, note: subjectName(note.subject_id), open: () => { openTab(NOTES); state.noteId = note.id; render(); } }))],
@@ -2231,7 +2233,10 @@
     function noteText(body, readOnly = false, byLanguage = false) {
       // السطر الإنجليزي أو القانون يبدأ من اليسار، والسطر العربي يبقى من اليمين ولو بدأ برمز لاتيني.
       const dir = line => byLanguage && /[a-z]/i.test(line) && !/[ء-ي]/.test(line) ? ' dir="ltr"' : "";
-      const bold = text => esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      const bold = text => {
+        const html = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        return byLanguage ? html.replace(/==(.+?)==/g, "<u>$1</u>") : html; // الخط الأحمر في الملخصات فقط.
+      };
       return body.split("\n").map((line, index) => {
         const rest = bold(line.slice(2));
         if (line.startsWith("# ")) return `<h3${dir(line)}>${rest}</h3>`;
@@ -2286,12 +2291,13 @@
     function formatNote(field, kind) {
       const { value, selectionStart: start, selectionEnd: end } = field;
       field.focus();
-      if (kind === "bold") {
+      const mark = { bold: "**", red: "==" }[kind];
+      if (mark) {
         const text = value.slice(start, end), trimmed = text.trim();
-        if (trimmed.includes("\n")) return notify("ظلّل كلامًا من سطر واحد فقط ليصير عريضًا.", "error");
-        if (/^\*\*.+\*\*$/.test(trimmed)) return replaceText(field, start, end, text.replaceAll("**", ""), start, end - 4);
+        if (trimmed.includes("\n")) return notify("ظلّل كلامًا من سطر واحد فقط.", "error");
         const at = start + text.indexOf(trimmed);
-        return replaceText(field, at, at + trimmed.length, `**${trimmed}**`, at + 2, at + 2 + trimmed.length);
+        if (trimmed.length > 4 && trimmed.startsWith(mark) && trimmed.endsWith(mark)) return replaceText(field, at, at + trimmed.length, trimmed.slice(2, -2), at, at + trimmed.length - 4);
+        return replaceText(field, at, at + trimmed.length, `${mark}${trimmed}${mark}`, at + 2, at + 2 + trimmed.length);
       }
       const from = value.lastIndexOf("\n", start - 1) + 1, next = value.indexOf("\n", end), to = next < 0 ? value.length : next;
       const lines = value.slice(from, to).split("\n"), has = line => kind === "☐ " ? /^[☐☑] /.test(line) : line.startsWith(kind);
