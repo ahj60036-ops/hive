@@ -162,6 +162,8 @@
     .hit { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; line-height: 1.7; }
     .hit > span:last-child { min-width: 0; overflow-wrap: anywhere; } .hit .hex { width: 34px; height: 38px; }
     .shared-card summary { cursor: pointer; font-weight: 600; } .shared-card p { margin-bottom: 0; }
+    .summary-text > h3 { scroll-margin-top: 16px; } .toc { margin-top: 14px; } .toc summary { cursor: pointer; font-weight: 600; } .toc button { display: block; padding: 8px 0; text-align: start; white-space: normal; }
+    textarea.summary-body { min-height: 320px; line-height: 1.9; }
     .share-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
     .file-image { display: block; max-width: 100%; max-height: 70vh; margin: 16px auto; border-radius: 16px; }
     .file-actions { margin-top: 16px; } .file-actions a { text-decoration: none; display: inline-grid; place-items: center; }
@@ -338,7 +340,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { summaries: [], summaryId: null, summaryForm: null, summaryUrl: null, rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -363,7 +365,7 @@
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, noteEdit: state.noteEdit, fileId: state.fileId, fileForm: state.fileForm, roomId: state.roomId, roomItem: state.roomItem, slotForm: state.slotForm, editingQuestion: state.editingQuestion,
+          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, noteEdit: state.noteEdit, fileId: state.fileId, fileForm: state.fileForm, roomId: state.roomId, roomItem: state.roomItem, summaryId: state.summaryId, summaryForm: state.summaryForm, slotForm: state.slotForm, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
@@ -392,6 +394,8 @@
         state.fileForm = Boolean(saved.fileForm);
         state.roomId = saved.roomId || null;
         state.roomItem = saved.roomItem || null;
+        state.summaryId = saved.summaryId || null;
+        state.summaryForm = saved.summaryForm || null;
         state.slotForm = saved.slotForm || null;
         state.editingQuestion = saved.editingQuestion || null;
         if (saved.quiz?.submitting) {
@@ -404,13 +408,13 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.summaries = []; state.summaryId = null; state.summaryForm = null; state.summaryUrl = null; summaryBodies.clear(); state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
       if (!form) return;
       for (const [name, value] of Object.entries(state.drafts[key] || {})) {
-        if (form.elements[name]) form.elements[name].value = value;
+        if (form.elements[name] && form.elements[name].type !== "file") form.elements[name].value = value;
       }
       const keep = () => {
         state.drafts[key] = Object.fromEntries(new FormData(form));
@@ -475,7 +479,7 @@
       return true;
     }
     async function refreshData() {
-      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people] = await Promise.all([
+      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people, summaries] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("exams").select("*").order("exam_at", { ascending: true }),
         supabase.from("weekly_scores").select("*").eq("week_start", weekStart()).order("points", { ascending: false }),
@@ -496,9 +500,10 @@
         supabase.from("rooms").select("id,name,created_at").order("created_at", { ascending: true }),
         supabase.from("room_members").select("room_id,user_id"),
         supabase.from("room_shares").select("id,room_id,owner_id,note_id,file_id,subject_id,term"),
-        supabase.from("profiles").select("id,display_name").order("display_name", { ascending: true })
+        supabase.from("profiles").select("id,display_name").order("display_name", { ascending: true }),
+        supabase.from("subject_summaries").select("id,subject_id,term,title,file_path,file_mime,file_size,updated_at").order("created_at", { ascending: true })
       ]);
-      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people]) {
+      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people, summaries]) {
         if (result.error) throw result.error;
       }
       state.questions = questions.data;
@@ -516,6 +521,10 @@
       state.attempts = attempts.data;
       state.goal = goal.data?.minutes || 0;
       state.files = files.data;
+      state.summaries = summaries.data;
+      const hasSummary = id => state.summaries.some(summary => summary.id === id);
+      if (state.summaryId && !hasSummary(state.summaryId)) state.summaryId = null;
+      if (state.summaryForm && state.summaryForm !== "new" && !hasSummary(state.summaryForm)) state.summaryForm = null;
       state.rooms = rooms.data; state.roomMembers = roomMembers.data; state.roomShares = roomShares.data; state.people = people.data;
       if (state.roomId && !state.rooms.some(room => room.id === state.roomId)) { state.roomId = null; state.roomItem = null; state.roomForm = null; state.sharing = false; }
       if (state.fileId && !state.files.some(file => file.id === state.fileId)) { state.fileId = null; state.fileEdit = false; }
@@ -698,7 +707,7 @@
     // داخل قسم الاختبارات يتحول الشريط إلى الاختبارات والفلاش كاردز، مع زر الرجوع للرئيسية.
     const QUIZ_NAV = [NAV[0], NAV[3], [FLASH, FLASH, "M8 4h11v13H8zM5 8v12h11"]];
     function openTab(tab) {
-      if (tab === "المواد") { state.subjectId = null; state.managing = false; state.addingTo = null; }
+      if (tab === "المواد") { state.summaryId = null; state.summaryForm = null; state.subjectId = null; state.managing = false; state.addingTo = null; }
       if (tab === "اختبار سريع") state.history = null;
       if (tab === NOTES) { state.noteId = null; state.noteEdit = false; }
       if (tab === ROOMS) { state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; }
@@ -789,6 +798,8 @@
 
     function subjectView(subject) {
       const term = subject.terms.includes(state.settings.term) ? state.settings.term : subject.terms[0];
+      if (state.summaryForm && state.isAdmin) return summaryFormView(subject, term);
+      if (state.summaryId) return summaryView(subject);
       const units = unitsOf(subject.id, term);
       const managing = state.isAdmin && state.managing;
       const questionCount = state.questions.filter(question => question.subject === subject.name).length;
@@ -796,6 +807,7 @@
           <div class="row"><div class="brand">${hexIcon("المواد", subjectColor(subject.id))}<h2>${esc(subject.name)}</h2></div>${state.isAdmin ? `<button class="btn ${managing ? "" : "ghost"} small" id="manageToggle">${managing ? "تم" : "تعديل"}</button>` : ""}</div></div>
         ${managing ? subjectFormView(subject) : ""}
         ${subject.terms.length > 1 ? termSwitch(subject.terms) : `<p class="muted small page-head">${TERMS[term]}</p>`}
+        ${summaryListView(subject.id, term)}
         ${units.map(unit => {
           const lessons = lessonsOf(unit.id), progress = progressOf([unit]);
           return `<section class="card"><div class="row"><h3 style="margin:0">${esc(unit.name)}</h3>${managing
@@ -806,6 +818,131 @@
         }).join("")}
         ${units.length || managing ? "" : `<section class="card"><div class="empty">لم تُضف وحدات ${TERMS[term]} بعد.${state.isAdmin ? " اضغط «تعديل» لإضافتها." : ""}</div></section>`}
         ${managing ? unitFormView(term) : `<button class="btn secondary full" data-questions-of="">أسئلة المادة (${questionCount})</button><button class="btn secondary full" id="subjectFiles" style="margin-top:10px">ملفاتي في المادة (${state.files.filter(file => file.subject_id === subject.id).length})</button>`}`;
+    }
+
+    // ===== ملخصات المواد: للجميع قراءةً، وللمشرف إضافةً وتعديلًا =====
+    // النصوص الطويلة تُحمّل عند الحاجة فقط وتبقى في الذاكرة حتى يتغير الملخص.
+    const summaryBodies = new Map(), SUMMARY_FILE_LIMIT = 20 * 1048576;
+    const summaryBody = summary => { const saved = summaryBodies.get(summary.id); return saved?.at === summary.updated_at ? saved.body : null; };
+    const summaryFileNote = summary => `${summary.file_mime.startsWith("image/") ? "صورة" : "PDF"} · ${sizeLabel(summary.file_size)}`;
+    let summaryLoading = null;
+    async function loadSummaryBodies(summaries) {
+      await summaryLoading?.catch(() => {}); // لا يُطلب النص نفسه مرتين.
+      const missing = summaries.filter(summary => summaryBody(summary) === null);
+      if (!missing.length) return false;
+      const request = summaryLoading = (async () => {
+        const { data, error } = await supabase.from("subject_summaries").select("id,body,updated_at").in("id", missing.map(summary => summary.id));
+        if (error) throw error;
+        data.forEach(row => summaryBodies.set(row.id, { body: row.body, at: missing.find(summary => summary.id === row.id).updated_at }));
+        return data.length > 0;
+      })();
+      try { return await request; } finally { if (summaryLoading === request) summaryLoading = null; }
+    }
+    function summaryListView(subjectId, term) {
+      const summaries = state.summaries.filter(summary => summary.subject_id === subjectId && summary.term === term);
+      return `<section class="card"><div class="row"><h3 style="margin:0">الملخصات</h3>${state.isAdmin ? `<button class="btn secondary small" id="newSummary">+ ملخص</button>` : ""}</div>
+        ${summaries.map(summary => `<button class="hit item" data-summary="${summary.id}">${hexIcon(NOTES, subjectColor(subjectId))}<span><strong>${esc(summary.title)}</strong>${summary.file_path ? `<br><span class="muted small">معه الملف الأصلي: ${esc(summaryFileNote(summary))}</span>` : ""}</span></button>`).join("") || `<div class="empty">لا توجد ملخصات في ${TERMS[term]} بعد.</div>`}</section>`;
+    }
+    function summaryView(subject) {
+      const summary = state.summaries.find(item => item.id === state.summaryId), body = summaryBody(summary);
+      const link = state.summaryUrl?.path === summary.file_path ? state.summaryUrl : null, headings = (body || "").split("\n").filter(line => line.startsWith("# ")).map(line => plainNote(line));
+      return `<div class="page-head"><button class="link small" id="backToSubject">› ${esc(subject.name)}</button></div>
+        <section class="card"><div class="row"><h2 style="margin:0;overflow-wrap:anywhere;min-width:0">${esc(summary.title)}</h2>${state.isAdmin ? `<button class="btn secondary small" id="editSummary">تعديل</button>` : ""}</div>
+          <p class="muted small" style="margin-bottom:0">${esc(`${TERMS[summary.term]} · ${formatDate(summary.updated_at)}`)}</p>
+          ${!summary.file_path ? "" : link?.failed ? `<p class="late">تعذّر فتح الملف الأصلي.</p>` : `<div class="actions file-actions">${link?.url ? `<a class="btn secondary" href="${esc(link.url)}" target="_blank" rel="noopener">فتح الملف الأصلي (${esc(summaryFileNote(summary))})</a>` : `<span class="muted small">جارٍ تجهيز الملف الأصلي…</span>`}</div>`}
+          ${headings.length > 2 ? `<details class="toc"><summary>المحتويات</summary>${headings.map((heading, index) => `<button class="link small" data-jump="${index}">${esc(heading)}</button>`).join("")}</details>` : ""}
+          ${body === null ? state.summaryFailed ? `<p class="late">تعذّر تحميل الملخص.</p><button class="btn secondary" id="retrySummary">إعادة المحاولة</button>` : `<div class="empty">جارٍ التحميل…</div>` : body.trim() ? `<div class="note-text summary-text">${noteText(body, true, true)}</div>` : `<p class="muted">الملخص في الملف الأصلي.</p>`}</section>`;
+    }
+    function summaryFormView(subject, term) {
+      const summary = state.summaries.find(item => item.id === state.summaryForm), body = summary ? summaryBody(summary) : "";
+      const back = `<div class="page-head"><h2>${summary ? "تعديل الملخص" : "ملخص جديد"}</h2><p class="muted small" style="margin:0">${esc(`${subject.name} · ${TERMS[summary?.term || term]}`)}</p></div>`;
+      if (body === null) return `${back}<section class="card">${state.summaryFailed ? `<p class="late">تعذّر تحميل الملخص.</p><button class="btn secondary" id="retrySummary">إعادة المحاولة</button>` : `<div class="empty">جارٍ التحميل…</div>`}</section>`;
+      return `${back}<section class="card"><form id="summaryForm">
+        <label class="field">العنوان<input name="title" required maxlength="120" value="${esc(summary?.title)}"></label>
+        <div class="field"><label for="summaryBody">نص الملخص</label><div class="format-bar">${[["# ", "عنوان"], ["bold", "<strong>عريض</strong>"], ["• ", "• نقاط"]].map(([kind, label]) => `<button type="button" data-summary-format="${kind}">${label}</button>`).join("")}</div>
+          <textarea class="summary-body" id="summaryBody" name="body" maxlength="100000">${esc(body)}</textarea></div>
+        ${summary?.file_path ? `<label class="pick"><input type="checkbox" name="drop"><span>حذف الملف الأصلي</span><span class="muted small">${esc(summaryFileNote(summary))}</span></label>` : ""}
+        <label class="field">${summary?.file_path ? "استبدال الملف الأصلي" : "الملف الأصلي"} (اختياري)، حتى 20 ميجا<input name="file" type="file" accept="image/*,application/pdf"></label>
+        <p class="muted small">يقرؤه كل الأعضاء.</p>
+        <div class="actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="cancelSummary">إلغاء</button>${summary ? `<button class="btn danger" type="button" id="deleteSummary">حذف الملخص</button>` : ""}</div></form></section>`;
+    }
+    async function saveSummary(form, subject, term) {
+      const summary = state.summaries.find(item => item.id === state.summaryForm), chosen = form.elements.file.files[0];
+      const row = { title: form.elements.title.value.trim(), body: form.elements.body.value.trimEnd() }, storage = supabase.storage.from("summaries");
+      const dropping = Boolean(form.elements.drop?.checked);
+      if (!row.body.trim() && !chosen && (dropping || !summary?.file_path)) throw new Error("اكتب نص الملخص أو أرفق ملفًا.");
+      if (dropping) Object.assign(row, { file_path: null, file_mime: null, file_size: null });
+      if (chosen) {
+        const { blob, mime } = await prepareFile(chosen);
+        if (!blob.size) throw new Error("الملف فارغ");
+        if (blob.size > SUMMARY_FILE_LIMIT) throw new Error("الملف أكبر من 20 ميجا");
+        const path = crypto.randomUUID(), sent = await storage.upload(path, blob, { contentType: mime, upsert: false });
+        if (sent.error) throw sent.error;
+        Object.assign(row, { file_path: path, file_mime: mime, file_size: blob.size });
+      }
+      const discard = async path => { const { error } = await storage.remove([path]); if (error) console.warn("Could not remove a summary file.", error); };
+      const { data, error } = summary ? await supabase.from("subject_summaries").update(row).eq("id", summary.id).select("id")
+        : await supabase.from("subject_summaries").insert({ ...row, subject_id: subject.id, term }).select("id");
+      if (error || !data.length) {
+        if (chosen) await discard(row.file_path);
+        throw error || new Error("لم يُحفظ التغيير. هذه الصفحة للمشرف فقط.");
+      }
+      if (summary?.file_path && (chosen || dropping)) await discard(summary.file_path);
+      delete state.drafts[`summary-${summary?.id || `${subject.id}-${term}`}`]; saveDrafts();
+      state.summaryForm = null; state.summaryId = data[0].id;
+      await loadAndRender();
+      scrollTo(0, 0);
+      notify("حُفظ الملخص.");
+    }
+    async function loadSummaryUrl(path) {
+      const link = state.summaryUrl = { path, expires: Date.now() + 50 * 60000 };
+      try {
+        const { data, error } = await supabase.storage.from("summaries").createSignedUrl(path, 3600);
+        if (error) throw error;
+        link.url = data.signedUrl;
+      } catch (error) { console.warn("Could not open the summary file.", error); link.failed = true; }
+      if (state.user && state.summaryUrl === link && state.tab === "المواد" && state.summaryId && !state.summaryForm) render();
+    }
+    function bindSummaries(subject) {
+      if (!subject || state.tab !== "المواد") return;
+      const id = state.summaryForm || state.summaryId, summary = state.summaries.find(item => item.id === id);
+      if (summary && summaryBody(summary) === null && !state.summaryFailed) {
+        const show = failed => { state.summaryFailed = failed; if (state.tab === "المواد" && (state.summaryForm || state.summaryId) === id) render(); };
+        loadSummaryBodies([summary]).then(() => show(summaryBody(summary) === null), error => { console.warn("Could not load the summary.", error); show(true); });
+      }
+      if (summary?.file_path && !state.summaryForm && (state.summaryUrl?.path !== summary.file_path || state.summaryUrl.expires < Date.now())) void loadSummaryUrl(summary.file_path);
+      const open = changes => { Object.assign(state, { summaryFailed: false, summaryUrl: null, ...changes }); render(); scrollTo(0, 0); };
+      document.querySelectorAll("[data-summary]").forEach(button => button.onclick = () => open({ summaryId: button.dataset.summary }));
+      document.querySelectorAll("[data-jump]").forEach(button => button.onclick = () => document.querySelectorAll(".summary-text > h3")[button.dataset.jump].scrollIntoView({ behavior: "smooth" }));
+      on("backToSubject", () => open({ summaryId: null }));
+      on("retrySummary", () => open({}));
+      on("newSummary", () => open({ summaryForm: "new" }));
+      on("editSummary", () => open({ summaryForm: state.summaryId }));
+      const form = document.getElementById("summaryForm");
+      const term = subject.terms.includes(state.settings.term) ? state.settings.term : subject.terms[0], draftKey = `summary-${summary?.id || `${subject.id}-${term}`}`;
+      on("cancelSummary", () => {
+        if (state.drafts[draftKey] && !confirm("هل تريد تجاهل ما كتبته؟")) return;
+        delete state.drafts[draftKey]; saveDrafts(); open({ summaryForm: null });
+      });
+      on("deleteSummary", async () => {
+        if (!confirm(`هل تريد حذف ملخص «${summary.title}» عند كل الأعضاء؟`)) return;
+        const button = document.getElementById("deleteSummary");
+        button.disabled = true;
+        try {
+          if (summary.file_path) { const { error } = await supabase.storage.from("summaries").remove([summary.file_path]); if (error) throw error; }
+          delete state.drafts[draftKey]; saveDrafts();
+          await saveChange(supabase.from("subject_summaries").delete().eq("id", summary.id).select("id"), "حُذف الملخص.");
+        } catch (error) { button.disabled = false; showError(error); }
+      });
+      if (!form) return;
+      const field = form.elements.body;
+      bindDraft(form, draftKey);
+      form.querySelectorAll("[data-summary-format]").forEach(button => {
+        button.addEventListener("mousedown", event => event.preventDefault());
+        button.onclick = () => formatNote(field, button.dataset.summaryFormat);
+      });
+      field.addEventListener("beforeinput", continueList);
+      form.addEventListener("submit", event => { event.preventDefault(); void submitOnce(form, () => saveSummary(form, subject, term)); });
     }
 
     function lessonRow(lesson, managing) {
@@ -843,7 +980,7 @@
     // رسائل مفهومة بدل أخطاء قاعدة البيانات.
     function subjectError(error) {
       if (error.code === "23505") return new Error("توجد مادة بهذا الاسم.");
-      if (["23503", "23001"].includes(error.code)) return new Error("لا يمكن حذف مادة فيها أسئلة أو مواعيد اختبارات أو بطاقات كتبها الأعضاء.");
+      if (["23503", "23001"].includes(error.code)) return new Error("لا يمكن حذف مادة فيها أسئلة أو مواعيد اختبارات أو ملخصات أو بطاقات كتبها الأعضاء.");
       return error;
     }
     async function saveChange(request, message) {
@@ -866,6 +1003,7 @@
       document.querySelectorAll("[data-questions-of]").forEach(button => button.onclick = () => {
         state.search = ""; state.filter = subject.name; state.lessonFilter = button.dataset.questionsOf; openTab("بنك الأسئلة");
       });
+      bindSummaries(subject);
       on("subjectFiles", () => { openTab(FILES); state.fileSubject = subject.id; render(); });
       document.getElementById("backToSubjects")?.addEventListener("click", () => openTab("المواد"));
       document.getElementById("manageToggle")?.addEventListener("click", () => { state.managing = !state.managing; state.addingTo = null; render(); });
@@ -1828,6 +1966,9 @@
           const unit = state.units.find(item => item.id === lesson.unit_id);
           return { title: lesson.name, subject: unit?.subject_id, note: `${subjectName(unit?.subject_id)} · ${unit?.name || ""}`, open: () => openSubject(unit.subject_id, unit.term) };
         })],
+        ["الملخصات", "المواد", state.summaries.map(summary => ({ title: summary.title, text: plainNote(summaryBody(summary) || ""), subject: summary.subject_id, note: `${subjectName(summary.subject_id)} · ${TERMS[summary.term]}`, open: () => {
+          openSubject(summary.subject_id, summary.term); state.summaryId = summary.id; state.summaryFailed = false; render();
+        } }))],
         ["الملاحظات", NOTES, state.notes.map(note => ({ title: note.title, text: plainNote(note.body), subject: note.subject_id, note: subjectName(note.subject_id), open: () => { openTab(NOTES); state.noteId = note.id; render(); } }))],
         ["الملفات", FILES, state.files.map(file => ({ title: file.name, subject: file.subject_id, note: fileNote(file), open: () => { openTab(FILES); state.fileId = file.id; render(); } }))],
         ["الغرف", ROOMS, state.rooms.map(room => ({ title: room.name, note: peopleLabel(membersOf(room.id).length), open: () => openRoom(room.id) }))],
@@ -1849,7 +1990,7 @@
     function searchResultsView() {
       const words = searchWords();
       searchHits = [];
-      if (words.join("").length < 2) return `<section class="card"><div class="empty">اكتب حرفين أو أكثر.<br>يبحث في ملاحظاتك وملفاتك وبطاقاتك ومهامك، وفي الأسئلة والمواد والاختبارات.</div></section>`;
+      if (words.join("").length < 2) return `<section class="card"><div class="empty">اكتب حرفين أو أكثر.<br>يبحث في الملخصات وملاحظاتك وملفاتك وبطاقاتك ومهامك، وفي الأسئلة والمواد والاختبارات.</div></section>`;
       return searchGroups(words).map(({ name, page, items }) => {
         const shown = state.allHits.includes(name) ? items : items.slice(0, 5);
         return `<section class="card"><div class="row"><h3 style="margin:0">${name}</h3><span class="pill">${items.length}</span></div>
@@ -1872,6 +2013,7 @@
       };
       // تحديث النتائج وحدها يبقي لوحة المفاتيح مفتوحة.
       const update = () => { document.getElementById("searchResults").innerHTML = searchResultsView(); bindHits(); };
+      loadSummaryBodies(state.summaries).then(loaded => { if (loaded && input.isConnected) update(); }, error => console.warn("Could not load summaries for search.", error));
       input.addEventListener("input", () => { state.query = input.value; state.allHits = []; update(); });
       input.addEventListener("keydown", event => { if (event.key === "Enter") input.blur(); });
       bindHits();
@@ -2086,14 +2228,16 @@
     }
     const noteBody = note => pendingChecks.get(note.id) ?? note.body;
     const noteEditing = () => state.noteId === "new" || state.noteEdit || Boolean(state.drafts[`note-${state.noteId}`]);
-    function noteText(body, readOnly = false) {
+    function noteText(body, readOnly = false, byLanguage = false) {
+      // السطر الإنجليزي أو القانون يبدأ من اليسار، والسطر العربي يبقى من اليمين ولو بدأ برمز لاتيني.
+      const dir = line => byLanguage && /[a-z]/i.test(line) && !/[ء-ي]/.test(line) ? ' dir="ltr"' : "";
       const bold = text => esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
       return body.split("\n").map((line, index) => {
         const rest = bold(line.slice(2));
-        if (line.startsWith("# ")) return `<h3>${rest}</h3>`;
-        if (line.startsWith("• ")) return `<div class="bullet">${rest}</div>`;
+        if (line.startsWith("# ")) return `<h3${dir(line)}>${rest}</h3>`;
+        if (line.startsWith("• ")) return `<div class="bullet"${dir(line)}>${rest}</div>`;
         if (/^[☐☑] /.test(line)) return `<button class="lesson-check" role="checkbox" aria-checked="${line[0] === "☑"}" ${readOnly ? "disabled" : `data-check="${index}"`}><span class="check">${line[0] === "☑" ? "✓" : ""}</span><span>${rest}</span></button>`;
-        return `<p>${bold(line)}</p>`;
+        return `<p${dir(line)}>${bold(line)}</p>`;
       }).join("");
     }
     function noteReadView() {
@@ -2134,7 +2278,7 @@
     }
     const LINE_MARK = /^(# |• |[☐☑] )/;
     function replaceText(field, start, end, text, from, to = from) {
-      if (field.value.length - (end - start) + text.length > field.maxLength) return notify("وصلت الحد الأقصى لطول الملاحظة.", "error");
+      if (field.value.length - (end - start) + text.length > field.maxLength) return notify("وصلت الحد الأقصى لطول النص.", "error");
       field.setRangeText(text, start, end);
       field.setSelectionRange(from, to);
       field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2952,7 +3096,7 @@
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.summaries = []; state.summaryId = null; state.summaryForm = null; state.summaryUrl = null; summaryBodies.clear(); state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
