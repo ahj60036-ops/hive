@@ -161,6 +161,8 @@
     .goal-line { position: absolute; z-index: 1; inset-inline: 0; border-top: 2px dashed var(--honey); pointer-events: none; }
     .hit { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: start; line-height: 1.7; }
     .hit > span:last-child { min-width: 0; overflow-wrap: anywhere; } .hit .hex { width: 34px; height: 38px; }
+    .shared-card summary { cursor: pointer; font-weight: 600; } .shared-card p { margin-bottom: 0; }
+    .share-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
     .file-image { display: block; max-width: 100%; max-height: 70vh; margin: 16px auto; border-radius: 16px; }
     .file-actions { margin-top: 16px; } .file-actions a { text-decoration: none; display: inline-grid; place-items: center; }
     input[type="file"] { padding: 9px; } input[type="file"]::file-selector-button { margin-inline-end: 10px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--primary-soft); color: var(--ink); font: inherit; }
@@ -336,7 +338,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -361,7 +363,7 @@
       if (!state.user) return;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, noteEdit: state.noteEdit, fileId: state.fileId, fileForm: state.fileForm, slotForm: state.slotForm, editingQuestion: state.editingQuestion,
+          userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, noteEdit: state.noteEdit, fileId: state.fileId, fileForm: state.fileForm, roomId: state.roomId, roomItem: state.roomItem, slotForm: state.slotForm, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
       } catch (error) { console.warn("Could not save Hive session.", error); }
@@ -388,6 +390,8 @@
         state.noteEdit = Boolean(saved.noteEdit);
         state.fileId = saved.fileId || null;
         state.fileForm = Boolean(saved.fileForm);
+        state.roomId = saved.roomId || null;
+        state.roomItem = saved.roomItem || null;
         state.slotForm = saved.slotForm || null;
         state.editingQuestion = saved.editingQuestion || null;
         if (saved.quiz?.submitting) {
@@ -400,7 +404,7 @@
     }
     function clearSession() {
       state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
+      state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
       try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(DRAFTS_KEY); } catch (error) { console.warn(error); }
     }
     function bindDraft(form, key) {
@@ -471,7 +475,7 @@
       return true;
     }
     async function refreshData() {
-      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files] = await Promise.all([
+      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("exams").select("*").order("exam_at", { ascending: true }),
         supabase.from("weekly_scores").select("*").eq("week_start", weekStart()).order("points", { ascending: false }),
@@ -488,9 +492,13 @@
         supabase.from("notes").select("id,subject_id,title,body,pinned,updated_at").eq("user_id", state.user.id).order("updated_at", { ascending: false }),
         supabase.from("schedule_slots").select("id,subject_id,weekday,starts_at,minutes").eq("user_id", state.user.id),
         supabase.from("study_goals").select("minutes").eq("user_id", state.user.id).maybeSingle(),
-        supabase.from("files").select("id,subject_id,name,mime,size,ready,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false })
+        supabase.from("files").select("id,subject_id,name,mime,size,ready,created_at").eq("user_id", state.user.id).order("created_at", { ascending: false }),
+        supabase.from("rooms").select("id,name,created_at").order("created_at", { ascending: true }),
+        supabase.from("room_members").select("room_id,user_id"),
+        supabase.from("room_shares").select("id,room_id,owner_id,note_id,file_id,subject_id,term"),
+        supabase.from("profiles").select("id,display_name").order("display_name", { ascending: true })
       ]);
-      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files]) {
+      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people]) {
         if (result.error) throw result.error;
       }
       state.questions = questions.data;
@@ -508,6 +516,8 @@
       state.attempts = attempts.data;
       state.goal = goal.data?.minutes || 0;
       state.files = files.data;
+      state.rooms = rooms.data; state.roomMembers = roomMembers.data; state.roomShares = roomShares.data; state.people = people.data;
+      if (state.roomId && !state.rooms.some(room => room.id === state.roomId)) { state.roomId = null; state.roomItem = null; state.roomForm = null; state.sharing = false; }
       if (state.fileId && !state.files.some(file => file.id === state.fileId)) { state.fileId = null; state.fileEdit = false; }
       if (state.fileSubject && !state.subjects.some(subject => subject.id === state.fileSubject)) state.fileSubject = "";
       state.notes = notes.data;
@@ -646,7 +656,7 @@
     readCodeFromLink();
     addEventListener("hashchange", () => { readCodeFromLink(); if (!state.user) authView(); });
 
-    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة", CALENDAR = "التقويم", NOTES = "الملاحظات", STATS = "الإحصائيات", PLAN = "جدولي", BANK = "بنك الأسئلة", SEARCH = "بحث", FILES = "ملفاتي", EXAMS = "مواعيد الاختبارات";
+    const FLASH = "فلاش كاردز", TASKS = "المهام", TIMER = "مؤقت المذاكرة", CALENDAR = "التقويم", NOTES = "الملاحظات", STATS = "الإحصائيات", PLAN = "جدولي", BANK = "بنك الأسئلة", SEARCH = "بحث", FILES = "ملفاتي", ROOMS = "الغرف", EXAMS = "مواعيد الاختبارات";
     const NAV = [
       ["الرئيسية", "الرئيسية", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
       ["المواد", "المواد", "M4 5h6a2 2 0 012 2v13a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v13a2 2 0 012-2h6z"],
@@ -656,6 +666,7 @@
     ];
     const ICONS = {
       ...Object.fromEntries(NAV.map(([tab, , path]) => [tab, path])),
+      [ROOMS]: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 2.700-5 6-5s6 2 6 5M16 5.500a3 3 0 010 5.500M17.500 14.500c2 .600 3.500 2.300 3.500 4.500",
       [FILES]: "M4 6a2 2 0 012-2h4l2 3h6a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.5", pdf: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",
       [SEARCH]: "M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5", goal: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8z",
       [BANK]: "M5 4h14v16H5zM9 9h6M9 13h6",
@@ -678,7 +689,7 @@
     const subjectPill = (name, extra = "") => `<span class="pill" style="--c:${subjectColor(name)}">${esc(name)}${extra}</span>`;
     const statTile = (label, value, name, color, long) => `<div class="stat" style="--c:${color}">${hexIcon(name, color)}${label}<strong class="${long ? "long" : ""}">${value}</strong></div>`;
     // القائمة الجانبية للكمبيوتر والآيباد، ويظهر بدلها الشريط السفلي في الجوال.
-    const SIDE = [["القائمة", ["الرئيسية", "المواد", PLAN, BANK, "اختبار سريع", FLASH]], ["أدواتي", [CALENDAR, TASKS, NOTES, FILES, TIMER, STATS, "المزيد"]]];
+    const SIDE = [["القائمة", ["الرئيسية", "المواد", PLAN, BANK, "اختبار سريع", FLASH]], ["أدواتي", [CALENDAR, TASKS, NOTES, FILES, ROOMS, TIMER, STATS, "المزيد"]]];
     function sideView() {
       const pages = SIDE.flatMap(([, tabs]) => tabs), active = pages.includes(state.tab) || state.tab === SEARCH ? state.tab : "المزيد";
       return `<nav class="side" aria-label="القائمة الجانبية"><div class="brand"><img class="brand-icon" src="icons/logo.svg" alt=""><h1>Hive</h1></div>${SIDE.map(([title, tabs]) => `<span>${title}</span>${tabs.map(tab =>
@@ -690,6 +701,7 @@
       if (tab === "المواد") { state.subjectId = null; state.managing = false; state.addingTo = null; }
       if (tab === "اختبار سريع") state.history = null;
       if (tab === NOTES) { state.noteId = null; state.noteEdit = false; }
+      if (tab === ROOMS) { state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; }
       if (tab === FILES) { state.fileId = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; }
       if (tab === PLAN) { state.slotForm = null; state.planDay = null; }
       if (tab === STATS) { state.statsDay = null; void loadSubjectStats(); }
@@ -720,7 +732,7 @@
     }
 
     function moreView() {
-      const pages = [BANK, STATS, CALENDAR, TASKS, NOTES, FILES, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
+      const pages = [BANK, STATS, CALENDAR, TASKS, NOTES, FILES, ROOMS, TIMER, "مواعيد الاختبارات", "النقاط الأسبوعية", "أراجعها", ...(state.isAdmin ? ["الأعضاء"] : []), "الإعدادات"];
       return `<div class="page-head"><h2>المزيد</h2></div><section class="card">
         ${pages.map(page => `<button class="item row menu-item" data-tab="${page}">${hexIcon(page)}<span>${page}</span><span class="muted" aria-hidden="true">‹</span></button>`).join("")}
         <button class="item row menu-item late" id="logoutBtn" style="padding-block:18px">خروج</button></section>`;
@@ -1189,7 +1201,7 @@
         ${adding || editing ? cardFormView() : cards.length ? cardPickerView(groups, skipped) : ""}
         <section class="card"><div class="row"><h3 style="margin:0">بطاقاتي</h3><span class="pill">${cardsLabel(cards.length)}</span></div>
           ${cards.map(card => `<article class="item"><p style="margin-top:0"><strong class="prewrap">${esc(card.front)}</strong>${card.due_on ? ` <span class="pill">${isDue(card) ? "حان وقتها" : `تعود ${esc(dueLabel(card.due_on))}`}</span>` : ` <span class="pill">جديدة</span>`}</p><p class="muted prewrap">${esc(card.back)}</p>
-            <div class="actions"><button class="btn secondary small" data-edit-card="${card.id}">تعديل</button><button class="btn danger small" data-delete-card="${card.id}">حذف</button></div></article>`).join("") || `<div class="empty">لا توجد بطاقات هنا بعد.</div>`}</section>`;
+            <div class="actions"><button class="btn secondary small" data-edit-card="${card.id}">تعديل</button><button class="btn danger small" data-delete-card="${card.id}">حذف</button></div></article>`).join("") || `<div class="empty">لا توجد بطاقات هنا بعد.</div>`}${cards.length ? shareBox("deck", `${subjectId}:${term}`) : ""}</section>`;
     }
     function cardFormView() {
       const { editing, lessonId } = state.flash;
@@ -1467,7 +1479,7 @@
             : link?.failed ? `<p class="late">تعذّر فتح الملف.</p><button class="btn secondary" id="retryFile">إعادة المحاولة</button>`
             : !link?.url ? `<div class="empty">جارٍ التحميل…</div>`
             : `${isImage(file) ? `<img class="file-image" src="${esc(link.url)}" alt="${esc(file.name)}">` : ""}<div class="actions file-actions"><a class="btn" href="${esc(link.url)}" target="_blank" rel="noopener">${isImage(file) ? "فتح بالحجم الكامل" : "فتح الملف"}</a><a class="btn secondary" href="${esc(download)}">تنزيل</a></div>`}
-          <div class="actions file-actions">${file.ready && !state.fileEdit ? `<button class="btn ghost" id="editFile">تعديل</button>` : ""}<button class="btn danger" id="deleteFile">حذف</button></div></section>
+          <div class="actions file-actions">${file.ready && !state.fileEdit ? `<button class="btn ghost" id="editFile">تعديل</button>` : ""}<button class="btn danger" id="deleteFile">حذف</button></div>${file.ready ? shareBox("file", file.id) : ""}</section>
         ${state.fileEdit ? `<section class="card"><h3>تعديل الملف</h3><form id="fileEditForm"><label class="field">الاسم<input name="name" required maxlength="120" value="${esc(file.name)}"></label>
           <label class="field">المادة<select name="subject_id"><option value="">بدون مادة</option>${state.subjects.map(subject => `<option value="${subject.id}" ${file.subject_id === subject.id ? "selected" : ""}>${esc(subject.name)}</option>`).join("")}</select></label>
           <div class="actions"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="cancelFileEdit">إلغاء</button></div></form></section>` : ""}`;
@@ -1580,6 +1592,198 @@
         })();
       });
     }
+    // ===== الغرف: المشاركة إشارة إلى الأصل، والقراءة لأعضاء الغرفة فقط =====
+    const peopleLabel = count => count ? countLabel(count, "عضو واحد", "عضوان", "أعضاء", "عضوًا") : "بلا أعضاء";
+    const membersOf = roomId => state.roomMembers.filter(member => member.room_id === roomId);
+    const inRoom = roomId => membersOf(roomId).some(member => member.user_id === state.user.id);
+    const personName = id => state.people.find(person => person.id === id)?.display_name || "عضو";
+    const itemsLabel = count => count ? countLabel(count, "مشاركة واحدة", "مشاركتان", "مشاركات", "مشاركة") : "لا مشاركات بعد";
+    const shareColumns = (kind, ref) => {
+      if (kind !== "deck") return { [`${kind}_id`]: ref };
+      const [subject_id, term] = ref.split(":");
+      return { subject_id, term: Number(term) };
+    };
+    const myShare = (roomId, kind, ref) => state.roomShares.find(share => share.room_id === roomId && share.owner_id === state.user.id
+      && Object.entries(shareColumns(kind, ref)).every(([key, value]) => share[key] === value));
+    function shareBox(kind, ref) {
+      const rooms = state.rooms.filter(room => inRoom(room.id));
+      return rooms.length ? `<div class="share-box"><strong>المشاركة في الغرف</strong><p class="muted small" style="margin:4px 0">أعضاء الغرفة يقرؤون آخر نسخة، ولا يعدّلونها.</p>
+        ${rooms.map(room => `<label class="pick"><input type="checkbox" data-share-in="${room.id}" data-kind="${kind}" data-ref="${ref}" ${myShare(room.id, kind, ref) ? "checked" : ""}><span>${esc(room.name)}</span><span class="muted small">${peopleLabel(membersOf(room.id).length)}</span></label>`).join("")}</div>` : "";
+    }
+    async function setShared(roomId, kind, ref, shared) {
+      const existing = myShare(roomId, kind, ref);
+      if (Boolean(existing) === shared) return;
+      const { error } = shared ? await supabase.from("room_shares").insert({ room_id: roomId, ...shareColumns(kind, ref) }).select("id")
+        : await supabase.from("room_shares").delete().eq("id", existing.id).select("id");
+      if (error && error.code !== "23505") throw error;
+      state.roomFeed = null;
+      await loadAndRender();
+      notify(shared ? "تمت المشاركة." : "أُلغيت المشاركة.");
+    }
+    function openRoom(id) { openTab(ROOMS); state.roomId = id; render(); }
+    function roomsPage() {
+      if (state.roomForm) return roomFormView();
+      if (state.roomItem) return roomItemView();
+      if (state.roomId) return roomView();
+      return `<div class="page-head row"><h2>الغرف</h2>${state.isAdmin ? `<button class="add-btn" id="newRoom" aria-label="غرفة جديدة">+</button>` : ""}</div>
+        ${state.rooms.map(room => `<button class="card subject-card" data-room="${room.id}"><span class="brand">${hexIcon(ROOMS)}<span><h3>${esc(room.name)}</h3><span class="muted small" style="margin:0">${peopleLabel(membersOf(room.id).length)}${inRoom(room.id) ? ` · ${itemsLabel(state.roomShares.filter(share => share.room_id === room.id).length)}` : " · لست عضوًا فيها"}</span></span></span></button>`).join("")
+          || `<section class="card"><div class="empty">${state.isAdmin ? "لا توجد غرف بعد.<br>اضغط علامة + وأنشئ أول غرفة." : "لم تُضف إلى غرفة بعد.<br>المشرف هو من ينشئ الغرف ويضيف الأعضاء."}</div></section>`}`;
+    }
+    function roomFormView() {
+      const room = state.rooms.find(item => item.id === state.roomForm), chosen = room ? membersOf(room.id).map(member => member.user_id) : [state.user.id];
+      return `<div class="page-head"><h2>${room ? "تعديل الغرفة" : "غرفة جديدة"}</h2></div><section class="card"><form id="roomForm">
+        <label class="field">اسم الغرفة<input name="name" required maxlength="60" value="${esc(room?.name)}" placeholder="مثال: مجموعة الفيزياء"></label>
+        <strong>الأعضاء</strong>${state.people.map(person => `<label class="pick"><input type="checkbox" name="member" value="${person.id}" ${chosen.includes(person.id) ? "checked" : ""}><span>${esc(person.display_name)}${person.id === state.user.id ? ' <span class="pill">أنت</span>' : ""}</span></label>`).join("")}
+        <div class="actions" style="margin-top:16px"><button class="btn" type="submit">${room ? "حفظ" : "إنشاء"}</button><button class="btn ghost" type="button" id="cancelRoom">إلغاء</button>${room ? `<button class="btn danger" type="button" id="deleteRoom">حذف الغرفة</button>` : ""}</div></form></section>`;
+    }
+    const shareTitle = item => item.kind === "deck" ? `بطاقات ${subjectName(item.subject_id)}` : item.title;
+    const shareNote = item => [item.kind === "note" ? "ملاحظة" : item.kind === "deck" ? `${cardsLabel(item.cards)} · ${TERMS[item.term]}` : `${isImage(item) ? "صورة" : "PDF"} · ${sizeLabel(item.size)}`,
+      item.kind === "deck" ? "" : subjectName(item.subject_id)].filter(Boolean).join(" · ");
+    const shareIcon = item => ICONS[item.kind === "note" ? NOTES : item.kind === "deck" ? FLASH : isImage(item) ? "image" : "pdf"];
+    const sharedBy = item => item.owner_id === state.user.id ? "أنت" : item.owner || "عضو";
+    function roomView() {
+      const room = state.rooms.find(item => item.id === state.roomId), member = inRoom(room.id), feed = state.roomFeed?.id === room.id ? state.roomFeed : null;
+      return `<div class="page-head"><button class="link small" data-tab="${ROOMS}">› كل الغرف</button><div class="row"><h2 style="overflow-wrap:anywhere;min-width:0">${esc(room.name)}</h2>${member && !state.sharing ? `<button class="add-btn" id="shareHere" aria-label="مشاركة في الغرفة">+</button>` : ""}</div></div>
+        ${state.sharing ? sharePickerView(room) : ""}
+        <section class="card"><div class="row"><h3 style="margin:0">الأعضاء</h3>${state.isAdmin ? `<button class="btn ghost small" id="editRoom">تعديل</button>` : `<button class="btn ghost small" id="leaveRoom">مغادرة</button>`}</div>
+          <div class="actions" style="margin-top:12px">${membersOf(room.id).map(item => `<span class="pill">${esc(item.user_id === state.user.id ? "أنت" : personName(item.user_id))}</span>`).join("") || `<span class="muted small">بلا أعضاء.</span>`}</div></section>
+        <section class="card"><h3>المشاركات</h3>${!member ? `<div class="empty">لا يرى المشاركات إلا أعضاء الغرفة.</div>`
+          : feed?.failed ? `<p class="late">تعذّر تحميل المشاركات.</p><button class="btn secondary" id="retryRoom">إعادة المحاولة</button>`
+          : !feed?.items ? `<div class="empty">جارٍ التحميل…</div>`
+          : feed.items.map(item => `<button class="hit item" data-shared="${item.id}"><span class="hex" style="--c:${subjectColor(item.subject_id)}">${icon(shareIcon(item))}</span><span><strong>${esc(shareTitle(item))}</strong><br><span class="muted small">${esc(shareNote(item))}</span><br><span class="muted small">شاركها: ${esc(sharedBy(item))}</span></span></button>`).join("")
+            || `<div class="empty">لا توجد مشاركات بعد.<br>اضغط علامة + وشارك ملاحظة أو ملفًا أو بطاقات.</div>`}</section>`;
+    }
+    function sharePickerView(room) {
+      const decks = state.subjects.flatMap(subject => subject.terms.map(term => ({ ref: `${subject.id}:${term}`, title: `${subject.name} · ${TERMS[term]}`, count: cardsOf(subject.id, term).length }))).filter(deck => deck.count);
+      const groups = [["ملاحظاتي", "note", state.notes.map(note => ({ ref: note.id, title: note.title }))], ["ملفاتي", "file", state.files.filter(file => file.ready).map(file => ({ ref: file.id, title: file.name }))], ["بطاقاتي", "deck", decks]]
+        .map(([label, kind, items]) => [label, kind, items.filter(item => !myShare(room.id, kind, item.ref))]).filter(([, , items]) => items.length);
+      return `<section class="card"><h3>مشاركة في الغرفة</h3>${groups.length ? `<form id="shareForm"><label class="field">اختر ما تريد مشاركته<select name="content" required><option value="">اختر</option>
+        ${groups.map(([label, kind, items]) => `<optgroup label="${label}">${items.map(item => `<option value="${kind}|${item.ref}">${esc(item.title)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+        <p class="muted small">يراها أعضاء الغرفة فقط (${peopleLabel(membersOf(room.id).length)})، وأي تعديل منك يظهر لهم. تقدر تلغي المشاركة في أي وقت.</p>
+        <div class="actions"><button class="btn" type="submit">مشاركة</button><button class="btn ghost" type="button" id="cancelShare">إلغاء</button></div></form>`
+        : `<p class="muted">لا يوجد شيء جديد لمشاركته. أضف ملاحظة أو ملفًا أو بطاقة أولًا.</p><button class="btn ghost" id="cancelShare">إغلاق</button>`}</section>`;
+    }
+    function roomItemView() {
+      const item = state.roomFeed?.id === state.roomId ? state.roomFeed.items?.find(share => share.id === state.roomItem) : null;
+      const content = state.roomContent?.id === state.roomItem ? state.roomContent : null, back = `<div class="page-head"><button class="link small" id="backToRoom" style="white-space:normal;text-align:start;overflow-wrap:anywhere">› ${esc(state.rooms.find(room => room.id === state.roomId)?.name)}</button></div>`;
+      if (state.roomFeed?.failed || content?.failed) return `${back}<section class="card"><p class="late">تعذّر فتح المشاركة.</p><button class="btn secondary" id="retryRoom">إعادة المحاولة</button></section>`;
+      if (state.roomFeed?.items && !item || content?.gone) return `${back}<section class="card"><div class="empty">أُلغيت هذه المشاركة.</div></section>`;
+      if (!item || !content?.data) return `${back}<section class="card"><div class="empty">جارٍ التحميل…</div></section>`;
+      const { body, cards } = content.data;
+      return `${back}<section class="card"><h2 style="overflow-wrap:anywhere;margin-bottom:4px">${esc(shareTitle(item))}</h2><p class="muted small" style="margin:0">${esc(shareNote(item))}<br>شاركها: ${esc(sharedBy(item))} · ${formatDate(item.created_at)}</p>
+        ${item.kind === "note" ? `<div class="note-text">${body ? noteText(body, true) : `<p class="muted">لا يوجد نص.</p>`}</div>`
+          : item.kind === "deck" ? `<p class="muted small">اضغط البطاقة لترى ظهرها.</p>${cards.map(card => `<details class="item shared-card"><summary class="prewrap">${esc(card.front)}</summary><p class="muted prewrap">${esc(card.back)}</p></details>`).join("")}`
+          : `${isImage(item) ? `<img class="file-image" src="${esc(content.url)}" alt="${esc(item.title)}">` : ""}<div class="actions file-actions"><a class="btn" href="${esc(content.url)}" target="_blank" rel="noopener">${isImage(item) ? "فتح بالحجم الكامل" : "فتح الملف"}</a><a class="btn secondary" href="${esc(`${content.url}&download=${encodeURIComponent(`${item.title}.${FILE_TYPES[item.mime]}`)}`)}">تنزيل</a></div>`}
+        ${item.owner_id === state.user.id ? `<div class="actions file-actions"><button class="btn danger" id="unshare">إلغاء المشاركة</button></div>` : ""}</section>`;
+    }
+    async function loadRoomFeed() {
+      const feed = state.roomFeed = { id: state.roomId };
+      try {
+        const { data, error } = await supabase.rpc("room_feed", { p_room: feed.id });
+        if (error) throw error;
+        feed.items = data;
+      } catch (error) { console.warn("Could not load the room.", error); feed.failed = true; }
+      if (state.roomFeed === feed && state.tab === ROOMS && !state.sharing && !state.roomForm) render();
+    }
+    // رابط الملف المشترك قصير العمر، ويتجدد ما دامت صفحته مفتوحة.
+    async function loadRoomItem() {
+      const content = state.roomContent = { id: state.roomItem };
+      const current = () => state.user && state.roomContent === content && state.roomItem === content.id && state.tab === ROOMS;
+      try {
+        const { data, error } = await supabase.rpc("room_item", { p_share: content.id });
+        if (error) throw error;
+        if (!data) content.gone = true;
+        else {
+          if (data.path) {
+            const signed = await supabase.storage.from("files").createSignedUrl(data.path, 900);
+            if (signed.error) throw signed.error;
+            content.url = signed.data.signedUrl;
+            setTimeout(() => { if (current()) void loadRoomItem(); }, 14 * 60000);
+          }
+          content.data = data;
+        }
+      } catch (error) { console.warn("Could not open the shared item.", error); content.failed = true; }
+      if (current()) render();
+    }
+    async function saveRoom(form) {
+      const name = form.elements.name.value.trim(), chosen = [...form.querySelectorAll("[name=member]:checked")].map(input => input.value);
+      const editing = state.roomForm !== "new", before = editing ? membersOf(state.roomForm).map(member => member.user_id) : [];
+      const added = chosen.filter(id => !before.includes(id)), removed = before.filter(id => !chosen.includes(id));
+      if (removed.length && !confirm(`ستُلغى مشاركات من تزيله من الغرفة: ${removed.map(personName).join("، ")}. هل تريد المتابعة؟`)) return;
+      const { data, error } = editing ? await supabase.from("rooms").update({ name }).eq("id", state.roomForm).select("id") : await supabase.from("rooms").insert({ name }).select("id");
+      if (error) throw error;
+      if (!data.length) throw new Error("لم يُحفظ التغيير. هذه الصفحة للمشرف فقط.");
+      const id = state.roomForm = data[0].id;
+      try {
+        if (added.length) { const result = await supabase.from("room_members").insert(added.map(user_id => ({ room_id: id, user_id }))).select("user_id"); if (result.error) throw result.error; }
+        if (removed.length) { const result = await supabase.from("room_members").delete().eq("room_id", id).in("user_id", removed).select("user_id"); if (result.error) throw result.error; }
+      } catch (error) { await loadAndRender(); throw error; }
+      state.roomForm = null; state.roomId = id; state.roomFeed = null;
+      await loadAndRender();
+      notify(editing ? "حُفظت الغرفة." : "أُنشئت الغرفة.");
+    }
+    function bindRooms() {
+      document.querySelectorAll("[data-share-in]").forEach(input => input.onchange = async () => {
+        input.disabled = true;
+        try { await setShared(input.dataset.shareIn, input.dataset.kind, input.dataset.ref, input.checked); }
+        catch (error) { input.checked = !input.checked; input.disabled = false; showError(error); }
+      });
+      if (state.tab !== ROOMS) return;
+      if (state.roomId && !state.roomForm && inRoom(state.roomId)) {
+        if (state.roomFeed?.id !== state.roomId) void loadRoomFeed();
+        if (state.roomItem && state.roomContent?.id !== state.roomItem) void loadRoomItem();
+      }
+      document.querySelectorAll("[data-room]").forEach(button => button.onclick = () => openRoom(button.dataset.room));
+      document.querySelectorAll("[data-shared]").forEach(button => button.onclick = () => { state.roomItem = button.dataset.shared; state.roomContent = null; render(); scrollTo(0, 0); });
+      on("newRoom", () => { state.roomForm = "new"; render(); });
+      on("editRoom", () => { state.roomForm = state.roomId; render(); });
+      on("cancelRoom", () => { state.roomForm = null; render(); });
+      on("shareHere", () => { state.sharing = true; render(); });
+      on("cancelShare", () => { state.sharing = false; render(); });
+      on("backToRoom", () => { state.roomItem = null; state.roomFeed = null; render(); });
+      on("retryRoom", () => { state.roomFeed = null; state.roomContent = null; render(); });
+      on("unshare", async () => {
+        const button = document.getElementById("unshare"), share = state.roomShares.find(item => item.id === state.roomItem);
+        button.disabled = true;
+        try {
+          const { error } = await supabase.from("room_shares").delete().eq("id", share?.id || state.roomItem).select("id");
+          if (error) throw error;
+          state.roomItem = null; state.roomFeed = null;
+          await loadAndRender();
+          notify("أُلغيت المشاركة.");
+        } catch (error) { button.disabled = false; showError(error); }
+      });
+      on("leaveRoom", async () => {
+        if (!confirm("هل تريد مغادرة الغرفة؟ ستُلغى مشاركاتك فيها، ولا يعيدك إليها إلا المشرف.")) return;
+        try {
+          const { error } = await supabase.from("room_members").delete().eq("room_id", state.roomId).eq("user_id", state.user.id).select("user_id");
+          if (error) throw error;
+          await loadAndRender();
+          notify("غادرت الغرفة.");
+        } catch (error) { showError(error); }
+      });
+      on("deleteRoom", async () => {
+        if (!confirm("هل تريد حذف الغرفة؟ تختفي مشاركاتها، وتبقى الملاحظات والملفات والبطاقات عند أصحابها.")) return;
+        try {
+          const { error } = await supabase.from("rooms").delete().eq("id", state.roomForm).select("id");
+          if (error) throw error;
+          state.roomForm = null; state.roomId = null;
+          await loadAndRender();
+          notify("حُذفت الغرفة.");
+        } catch (error) { showError(error); }
+      });
+      const roomForm = document.getElementById("roomForm"), shareForm = document.getElementById("shareForm");
+      roomForm?.addEventListener("submit", event => { event.preventDefault(); void submitOnce(roomForm, () => saveRoom(roomForm)); });
+      shareForm?.addEventListener("submit", event => {
+        event.preventDefault();
+        void submitOnce(shareForm, async () => {
+          const [kind, ref] = shareForm.elements.content.value.split("|");
+          await setShared(state.roomId, kind, ref, true);
+          state.sharing = false;
+          render();
+        });
+      });
+    }
     addEventListener("beforeunload", event => { if (state.uploading) event.preventDefault(); });
 
     // ===== البحث في كل التطبيق =====
@@ -1626,6 +1830,7 @@
         })],
         ["الملاحظات", NOTES, state.notes.map(note => ({ title: note.title, text: plainNote(note.body), subject: note.subject_id, note: subjectName(note.subject_id), open: () => { openTab(NOTES); state.noteId = note.id; render(); } }))],
         ["الملفات", FILES, state.files.map(file => ({ title: file.name, subject: file.subject_id, note: fileNote(file), open: () => { openTab(FILES); state.fileId = file.id; render(); } }))],
+        ["الغرف", ROOMS, state.rooms.map(room => ({ title: room.name, note: peopleLabel(membersOf(room.id).length), open: () => openRoom(room.id) }))],
         ["البطاقات", FLASH, state.cards.map(card => ({ title: card.front, text: card.back, subject: card.subject_id, note: subjectName(card.subject_id), open: () => {
           state.settings.term = card.term; applySettings(); openTab(FLASH);
           state.flash = { subjectId: card.subject_id, adding: false, editing: card.id, skipped: [], count: null, lessonId: null }; render();
@@ -1881,13 +2086,13 @@
     }
     const noteBody = note => pendingChecks.get(note.id) ?? note.body;
     const noteEditing = () => state.noteId === "new" || state.noteEdit || Boolean(state.drafts[`note-${state.noteId}`]);
-    function noteText(body) {
+    function noteText(body, readOnly = false) {
       const bold = text => esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
       return body.split("\n").map((line, index) => {
         const rest = bold(line.slice(2));
         if (line.startsWith("# ")) return `<h3>${rest}</h3>`;
         if (line.startsWith("• ")) return `<div class="bullet">${rest}</div>`;
-        if (/^[☐☑] /.test(line)) return `<button class="lesson-check" role="checkbox" aria-checked="${line[0] === "☑"}" data-check="${index}"><span class="check">${line[0] === "☑" ? "✓" : ""}</span><span>${rest}</span></button>`;
+        if (/^[☐☑] /.test(line)) return `<button class="lesson-check" role="checkbox" aria-checked="${line[0] === "☑"}" ${readOnly ? "disabled" : `data-check="${index}"`}><span class="check">${line[0] === "☑" ? "✓" : ""}</span><span>${rest}</span></button>`;
         return `<p>${bold(line)}</p>`;
       }).join("");
     }
@@ -1897,7 +2102,7 @@
         <div class="split ${note.subject_id ? "linked" : ""}"><div class="split-list">${noteListView()}</div>
         <section class="card"><div class="row"><h2 style="margin:0;overflow-wrap:anywhere;min-width:0">${esc(note.title)}</h2><button class="btn secondary small" id="editNote">تعديل</button></div>
           <p class="muted small" style="margin-bottom:0">${note.subject_id ? `${subjectPill(subjectName(note.subject_id))} ` : ""}${esc([formatDate(note.updated_at), checks].filter(Boolean).join(" · "))}</p>
-          <div class="note-text">${body ? noteText(body) : `<p class="muted">لا يوجد نص. اضغط تعديل للكتابة.</p>`}</div></section>${note.subject_id ? relatedView(note.subject_id) : ""}</div>`;
+          <div class="note-text">${body ? noteText(body) : `<p class="muted">لا يوجد نص. اضغط تعديل للكتابة.</p>`}</div>${shareBox("note", note.id)}</section>${note.subject_id ? relatedView(note.subject_id) : ""}</div>`;
     }
     // علامات القائمة تظهر فورًا ثم تُحفظ بالترتيب، ولا تكتب فوق تعديل جاء من جهاز آخر.
     const pendingChecks = new Map();
@@ -2464,6 +2669,7 @@
       if (state.tab === "المواد") content = subjectsView();
       if (state.tab === TASKS) content = tasksView();
       if (state.tab === SEARCH) content = searchView();
+      if (state.tab === ROOMS) content = roomsPage();
       if (state.tab === FILES) content = state.fileId ? fileView() : filesView();
       if (state.tab === PLAN) content = planView();
       if (state.tab === STATS) content = statsView();
@@ -2569,6 +2775,7 @@
       bindPlan();
       bindSearch();
       bindFiles();
+      bindRooms();
       bindGoal();
       bindTimer();
       bindCalendar();
@@ -2745,7 +2952,7 @@
         else {
           const wasSignedIn = Boolean(state.user);
           state.user = null; state.quiz = null; state.drafts = {}; state.editingQuestion = null; state.tab = "الرئيسية"; state.filter = ""; state.lessonFilter = ""; state.search = "";
-          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
+          state.isAdmin = false; state.members = []; state.codes = []; state.newCode = null; state.subjectId = null; state.managing = false; state.flash = null; state.study = null; state.editingTask = null; state.history = null; state.attempts = []; state.notes = []; state.noteId = null; state.subjectStats = null; state.statsDay = null; state.noteSearch = ""; state.noteSubject = ""; state.calendar = null; state.rooms = []; state.roomMembers = []; state.roomShares = []; state.people = []; state.roomId = null; state.roomForm = null; state.sharing = false; state.roomItem = null; state.roomFeed = null; state.roomContent = null; state.files = []; state.fileId = null; state.fileUrl = null; state.fileForm = false; state.fileEdit = false; state.fileSubject = ""; state.uploading = ""; state.goal = 0; state.query = ""; state.allHits = []; state.noteEdit = false; state.slots = []; state.slotForm = null; state.planDay = null;
           if (wasSignedIn || !app.firstChild) render();
         }
       });
