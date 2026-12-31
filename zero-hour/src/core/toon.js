@@ -47,7 +47,7 @@ const FRAG = /* glsl */`
 precision highp float;
 ${GLSL_NOISE}${GLSL_SCENE}
 varying vec3 vN, vP, vC, vAux, vR;
-uniform vec2 uSelf; uniform float uGlow, uCharge, uFade, uMask; uniform vec3 uGlowCol; uniform sampler2D uFace; uniform vec3 uFaceUv; uniform float uChin, uEye; uniform vec3 uShade;
+uniform vec2 uSelf; uniform float uGlow, uCharge, uFade, uMask; uniform vec3 uGlowCol; uniform sampler2D uFace; uniform vec3 uFaceUv; uniform float uChin, uEye, uCrack; uniform vec3 uShade;
 #ifdef CLOTH
 varying vec2 vUv2; uniform vec3 uInner,uTrim; uniform float uTatter,uTrimI;
 #endif
@@ -84,7 +84,7 @@ void main(){
     c=mix(c,paint*mix(mix(vec3(.62,.60,.86),vec3(1.),lit),vec3(1.),.45),pa);
     float sat=max(paint.r,max(paint.g,paint.b))-min(paint.r,min(paint.g,paint.b));
     float eyeZone=step(.074,vR.y-uChin)*step(.012,abs(vR.x));
-    emis=pa*uEye*smoothstep(.35,.7,sat)*eyeZone*step((vR.y-uChin),.112); }
+    eyeZone*=step((vR.y-uChin),.112); emis=pa*smoothstep(.35,.7,sat)*max(uEye*eyeZone,uCrack*step(-.03,vR.x)*step(.045,vR.y-uChin)); }
   vec3 amb=uAmb*.30; c=c*1.0+base*amb;
   float fr=1.-max(dot(N,V),0.);
   if(hair){ // broken highlight band
@@ -119,7 +119,7 @@ export function toonMaterial({ outline = false, cloth = 0, uniforms = {} } = {})
   const u = withG({
     uHair: { value: new THREE.Vector3() }, uSmear: { value: new THREE.Vector3() }, uWind: { value: 0.3 }, uWindDir: { value: new THREE.Vector3(1, 0.1, 0.2) },
     uGlow: { value: 0 }, uCharge: { value: 0 }, uFade: { value: 1 }, uSelf: { value: new THREE.Vector2(1, 1) }, uMask: { value: 0 }, uGlowCol: { value: new THREE.Color('#ff2a3a') }, uFace: { value: null }, uFaceUv: { value: new THREE.Vector3(1, 1, 0) },
-    uChin: { value: 0 }, uEye: { value: 0 }, uShade: { value: new THREE.Vector3(0.40, 0.38, 0.62) }, uLine: { value: 1.7 }, uInk: { value: new THREE.Color('#05050c') },
+    uChin: { value: 0 }, uEye: { value: 0 }, uCrack: { value: 0 }, uShade: { value: new THREE.Vector3(0.40, 0.38, 0.62) }, uLine: { value: 1.7 }, uInk: { value: new THREE.Color('#05050c') },
     uInner: { value: new THREE.Color('#5d0c1e') }, uTrim: { value: new THREE.Color('#c3122f') }, uTatter: { value: 0 }, uTrimI: { value: 0.4 }, ...uniforms,
   });
   const m = new THREE.ShaderMaterial({

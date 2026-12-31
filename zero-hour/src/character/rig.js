@@ -14,19 +14,25 @@ export const D = {
   shX: 0.175, shY: 1.415, hipX: 0.092, hipJ: 0.935,
   uArm: 0.285, fArm: 0.255, thigh: 0.43, shin: 0.42, ankle: 0.085,
 };
-const kneeY = D.hipJ - D.thigh, wristY = D.shY - D.uArm - D.fArm;
-
-export const REST = {
-  hips: [0, D.hipY, 0], spine: [0, D.spineY, 0], chest: [0, D.chestY, 0], neck: [0, D.neckY, -0.008], head: [0, D.headY, 0.004],
-};
-for (const [s, k] of [['L', 1], ['R', -1]]) {
-  REST['arm' + s] = [k * D.shX, D.shY, 0];
-  REST['fore' + s] = [k * D.shX, D.shY - D.uArm, 0];
-  REST['fist' + s] = REST['open' + s] = [k * D.shX, wristY, 0];
-  REST['thigh' + s] = [k * D.hipX, D.hipJ, 0];
-  REST['shin' + s] = [k * D.hipX, kneeY, 0];
-  REST['foot' + s] = [k * D.hipX, D.ankle, 0];
+/** Proportions -> joint positions of the rest pose. Films can pass their own overrides per character. */
+export function makeBody(over = {}) {
+  const d = { ...D, ...over }, D0 = d, kneeY = d.hipJ - d.thigh, wristY = d.shY - d.uArm - d.fArm;
+  const REST = {
+  hips: [0, D0.hipY, 0], spine: [0, D0.spineY, 0], chest: [0, D0.chestY, 0], neck: [0, D0.neckY, -0.008], head: [0, D0.headY, 0.004],
+  };
+  for (const [s, k] of [['L', 1], ['R', -1]]) {
+  REST['arm' + s] = [k * D0.shX, D0.shY, 0];
+  REST['fore' + s] = [k * D0.shX, D0.shY - D0.uArm, 0];
+  REST['fist' + s] = REST['open' + s] = [k * D0.shX, wristY, 0];
+  REST['thigh' + s] = [k * D0.hipX, D0.hipJ, 0];
+  REST['shin' + s] = [k * D0.hipX, kneeY, 0];
+  REST['foot' + s] = [k * D0.hipX, D0.ankle, 0];
+  }
+  return { D: d, REST, head: over.head ?? HEAD };
 }
+
+const HEAD = 1.12; // slightly enlarged head: anime proportions
+export const BODY = makeBody(), REST = BODY.REST;
 
 /** Neutral pose. Angles are radians [pitch, yaw, roll]; hand x is outward, foot x is outward. */
 export const NEUTRAL = {
@@ -54,7 +60,6 @@ export function lerpPose(a, b, t, out) {
   return out;
 }
 
-const HEAD = 1.12; // slightly enlarged head: anime proportions
 const V = () => new THREE.Vector3();
 const M = () => new THREE.Matrix4();
 const m1 = M(), m2 = M(), q = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -85,8 +90,8 @@ function ik(mUp, mLow, end, S, T, l1, l2, poleDir, zSign) {
 }
 
 export class Rig {
-  constructor(scale = 1) {
-    this.scale = scale;
+  constructor(scale = 1, body = BODY) {
+    this.scale = scale; this.body = body;
     this.m = BONES.map(() => M());
     this.base = M();
     this.sword = M();
@@ -97,7 +102,7 @@ export class Rig {
   point(n, off, out = V()) { return out.set(off[0], off[1], off[2]).applyMatrix4(this.get(n)); }
 
   solve(p) {
-    const { m, base } = this, s = this.scale;
+    const { m, base } = this, s = this.scale, D = this.body.D, HEAD = this.body.head;
     base.makeTranslation(p.p[0], p.p[1], p.p[2]).multiply(m1.makeRotationY(p.yaw[0])).multiply(m1.makeScale(s, s, s));
     let hy = D.hipY + p.hip[1];
     // Keep planted feet reachable: sink the pelvis instead of over-stretching the legs.
@@ -127,7 +132,7 @@ export class Rig {
   }
 
   arm(sd, k, h, e, p, grip) {
-    const { m } = this, chest = m[B.chest], s = this.scale;
+    const { m } = this, chest = m[B.chest], s = this.scale, D = this.body.D;
     const reach = Math.hypot(h[0], h[1], h[2]) || 1, lift = clamp(h[1] / reach + 0.2) * 0.045;
     const S = V().set(k * (D.shX + clamp(h[0] / reach) * 0.01), D.shY - D.chestY + lift, clamp(h[2] / reach) * 0.03).applyMatrix4(chest);
     const T = V().set(k * (D.shX + h[0]), D.shY - D.chestY + h[1], h[2]).applyMatrix4(chest);
@@ -160,7 +165,7 @@ export class Rig {
   }
 
   leg(sd, k, f, kn) {
-    const { m, base } = this, s = this.scale;
+    const { m, base } = this, s = this.scale, D = this.body.D;
     const S = V().set(k * D.hipX, D.hipJ - D.hipY, 0).applyMatrix4(m[B.hips]);
     const T = V().set(k * f[0], D.ankle + f[1], f[2]).applyMatrix4(base);
     const yaw = k * f[3];

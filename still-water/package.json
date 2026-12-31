@@ -1,0 +1,1 @@
+{ "name": "still-water", "private": true, "type": "module", "scripts": { "build": "node build.mjs --min" }, "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" } }

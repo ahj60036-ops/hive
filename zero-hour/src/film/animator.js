@@ -6,10 +6,10 @@ import { EXPR } from '../character/face.js';
 import { worldAt } from './time.js';
 
 export class Animator {
-  constructor(prefix, seed) { this.prefix = prefix; this.seed = seed; this.keys = []; this.runs = []; this.faces = []; this.tmp = pose(); this.shakes = []; }
+  constructor(prefix, seed, { poses = POSES, world = worldAt } = {}) { this.poses = poses; this.world = world; this.prefix = prefix; this.seed = seed; this.keys = []; this.runs = []; this.faces = []; this.tmp = pose(); this.shakes = []; }
   /** key(t, 'Pose', {overrides}, ease). Root position and yaw carry over when omitted. ease 'cut' starts a new take. */
   key(t, name, over = {}, ease = 'io') {
-    const last = this.keys[this.keys.length - 1], base = POSES[this.prefix + name]; if (!base) throw new Error('pose ' + name);
+    const last = this.keys[this.keys.length - 1], base = this.poses[this.prefix + name]; if (!base) throw new Error('pose ' + name);
     const p = pose({ ...over }, base); if (!over.p && last) p.p = last.pose.p.slice(); if (!over.yaw && last) p.yaw = last.pose.yaw.slice(); if (!over.tilt && over.keepTilt && last) p.tilt = last.pose.tilt.slice();
     this.keys.push({ t, pose: p, ease, start: ease === 'cut' || !last ? t : last.start }); return this;
   }
@@ -26,7 +26,7 @@ export class Animator {
       // Stepping: a foot that travels lifts off the ground.
       if (out.plant[0] > 0.5) for (const f of ['fl', 'fr']) { const d = Math.hypot(A.pose[f][0] - C.pose[f][0], A.pose[f][2] - C.pose[f][2]); out[f][1] += Math.min(0.12, d * 0.22) * Math.sin(Math.PI * clamp(e)); }
     }
-    const w = worldAt(t), b = Math.sin(w * 2.1 + this.seed) * 0.011; out.sp[0] += b; out.hip[1] += b * 0.35; out.hl[1] += b * 0.5; out.hr_[1] += b * 0.5; out.hd[1] += noise1(w * 0.5, this.seed) * 0.03; out.hd[2] += noise1(w * 0.4, this.seed + 3) * 0.02;
+    const w = this.world(t), b = Math.sin(w * 2.1 + this.seed) * 0.011; out.sp[0] += b; out.hip[1] += b * 0.35; out.hl[1] += b * 0.5; out.hr_[1] += b * 0.5; out.hd[1] += noise1(w * 0.5, this.seed) * 0.03; out.hd[2] += noise1(w * 0.4, this.seed + 3) * 0.02;
     for (const r of this.runs) if (t >= r.t0 && t < r.t1) {
       const ph = w * r.hz * TAU, k = Math.min(1, smooth(r.t0, r.t0 + 0.08, t)), z = (p) => Math.cos(p) * r.stride, y = p => Math.max(0, Math.sin(p)) ** 0.8 * 0.36, pit = p => (Math.sin(p) > 0 ? 0.9 * Math.sin(p) : 0) - 0.25 * Math.max(0, Math.cos(p));
       for (const [f, o] of [['fl', 0], ['fr', Math.PI]]) { const p = ph + o; out[f][0] += (0.09 - out[f][0]) * k; out[f][1] += (y(p) - out[f][1]) * k; out[f][2] += (z(p) - 0.12 - out[f][2]) * k; out[f][3] += (0.05 - out[f][3]) * k; out[f][4] += (pit(p) - out[f][4]) * k; }

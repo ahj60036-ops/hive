@@ -10,6 +10,7 @@ export const G = {
   uRimCol: { value: c('#8ea4ff') },
   uRed: { value: new THREE.Vector4(0, 1, 0, 0) },   // xyz position, w intensity
   uBlue: { value: new THREE.Vector4(0, 1, 0, 0) },
+  uColA: { value: new THREE.Vector3(1, 0.055, 0.10) }, uColB: { value: new THREE.Vector3(0.06, 0.34, 1) }, // energy colours of fighter A and B
   uFlash: { value: 0 },        // lightning
   uFogNear: { value: c('#0e1330') },
   uFogFar: { value: c('#1e2250') },
@@ -33,7 +34,10 @@ float fbm3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn3(p);p=p*2.03+7.1
 `;
 export const GLSL_SCENE = /* glsl */`
 uniform float uT,uW,uFlash,uFogD,uRift,uClear; uniform vec3 uKeyDir,uKeyCol,uAmb,uRimCol,uFogNear,uFogFar; uniform vec4 uRed,uBlue; uniform vec2 uRes;
-const vec3 CRIM=vec3(1.,.055,.10), AZUR=vec3(.06,.34,1.);
+uniform vec3 uColA,uColB;
+#define CRIM uColA
+#define AZUR uColB
+
 vec3 fogColor(vec3 wp){
   float h=clamp(wp.y/60.,0.,1.);
   vec3 f=mix(uFogFar,uFogNear,h);

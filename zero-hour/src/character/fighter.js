@@ -1,6 +1,6 @@
 // A playable character: skinned cel mesh + outline + face + cloth + weapon, driven by a pose function of time.
 import * as THREE from 'three';
-import { Rig, BONES, REST, D, NEUTRAL } from './rig.js';
+import { Rig, BONES, BODY, D, NEUTRAL } from './rig.js';
 import { toonMaterial } from '../core/toon.js';
 import { Face, FACE_UV } from './face.js';
 import { Cloth } from './cloth.js';
@@ -13,14 +13,14 @@ import { clamp } from '../core/math.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const STEP = 1 / 60;
 
-class Fighter extends THREE.Group {
-  constructor({ geo, look, scale, glow, line = 1.7, shade, self }) {
+export class Fighter extends THREE.Group {
+  constructor({ geo, look, scale, glow, line = 1.7, shade, self, body = BODY, face }) {
     super();
-    this.rig = new Rig(scale); this.probe = new Rig(scale);
+    this.rig = new Rig(scale, body); this.probe = new Rig(scale, body);
     this.hairV = V(); this.wind = V(1, 0.05, 0.25);
     this.bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; });
-    const skel = new THREE.Skeleton(this.bones, BONES.map(n => new THREE.Matrix4().makeTranslation(...REST[n].map(x => -x))));
-    this.face = new Face(look);
+    const skel = new THREE.Skeleton(this.bones, BONES.map(n => new THREE.Matrix4().makeTranslation(...body.REST[n].map(x => -x))));
+    this.face = face || new Face(look);
     this.u = {
       uHair: { value: V() }, uSmear: { value: V() }, uWind: { value: 0.35 }, uWindDir: { value: this.wind }, uGlow: { value: 0 }, uCharge: { value: 0 }, uEye: { value: 0 },
       uGlowCol: { value: new THREE.Color(glow) }, uFace: { value: this.face.tex }, uFaceUv: { value: V(...FACE_UV) }, uChin: { value: CHIN }, uLine: { value: line }, uShade: { value: shade }, uSelf: { value: new THREE.Vector2(...self) },
@@ -72,8 +72,8 @@ class Fighter extends THREE.Group {
   bonePos(n, off = [0, 0, 0], out = V()) { return this.rig.point(n, off, out); }
 }
 
-const ringAnchor = (bone, y, rx, rz, a0, a1) => (rig, u, out) => { const a = a0 + (a1 - a0) * u; return rig.point(bone, [Math.sin(a) * rx, y - REST[bone][1], Math.cos(a) * rz], out); };
-const ringOut = (bone, a0, a1, down = 1) => (rig, u, out) => { const a = a0 + (a1 - a0) * u; return out.set(Math.sin(a), -down, Math.cos(a)).normalize().transformDirection(rig.get(bone)); };
+export const ringAnchor = (bone, y, rx, rz, a0, a1) => (rig, u, out) => { const a = a0 + (a1 - a0) * u; return rig.point(bone, [Math.sin(a) * rx, y - rig.body.REST[bone][1], Math.cos(a) * rz], out); };
+export const ringOut = (bone, a0, a1, down = 1) => (rig, u, out) => { const a = a0 + (a1 - a0) * u; return out.set(Math.sin(a), -down, Math.cos(a)).normalize().transformDirection(rig.get(bone)); };
 
 export class Kai extends Fighter {
   constructor() {
