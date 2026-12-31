@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZERO HOUR</title>
+<meta name="claude:search" content="ZERO HOUR is a sixty second anime sword fight rendered live in the browser. Press play to watch Kai, a swordsman with a crimson energy blade, duel Ren, an armoured warrior with blue gravity powers, in a ruined rainy Japanese city at night. A film player with scrubbing, shot skipping, sound and full screen; an action short, cel shaded, dark fantasy.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="film" aria-label="ZERO HOUR, animated fight film"></canvas>
+  <div id="titles" aria-hidden="true"></div>
+  <div id="intro" hidden>
+    <b lang="ja">零時</b>
+    <h1>ZERO HOUR</h1>
+    <button id="go" type="button">Play the fight</button>
+    <p>60 seconds, with sound. Contains flashing light.</p>
+  </div>
+  <p id="nogl" hidden>This film is drawn live with WebGL2, which this browser has turned off or does not support. Open it in a current version of Chrome, Edge, Firefox or Safari with hardware acceleration on.</p>
+</main>
+<div id="hud">
+  <input id="bar" type="range" min="0" max="1000" value="0" step="0.5" aria-label="Position in the film">
+  <div class="row">
+    <button id="toggle" type="button">Play</button><button id="again" type="button">Restart</button>
+    <span id="clock">00.0 / 60</span><span id="shot"></span>
+    <button id="mute" type="button">Sound on</button><button id="full" type="button">Full screen</button>
+  </div>
+</div>
+<script src="dist/score.js"></script>
+<script src="dist/zero-hour.js"></script>
+</body>
+</html>

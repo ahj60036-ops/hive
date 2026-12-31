@@ -1,0 +1,3 @@
+{ "name": "zero-hour", "version": "1.0.0", "private": true, "type": "module", "description": "ZERO HOUR: a 60 second anime fight film rendered live with WebGL2",
+  "scripts": { "build": "node build.mjs --min", "start": "npx http-server . -p 8080 -c-1 -o" },
+  "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" } }
