@@ -381,7 +381,7 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-    const state = { loaded: false, planWeek: false, offline: false, offlineId: null, summaries: [], summaryId: null, summaryForm: null, summaryUrl: null, rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", unit: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
+    const state = { loaded: false, fixedQuizzes: [], fixedQuestions: [], fixedSection: {}, planWeek: false, offline: false, offlineId: null, summaries: [], summaryId: null, summaryForm: null, summaryUrl: null, rooms: [], roomMembers: [], roomShares: [], people: [], roomId: null, roomForm: null, sharing: false, roomItem: null, roomFeed: null, roomContent: null, files: [], fileId: null, fileUrl: null, fileForm: false, fileEdit: false, fileSubject: "", uploading: "", goal: 0, query: "", allHits: [], noteEdit: false, slots: [], slotForm: null, planDay: null, subjectStats: null, statsDay: null, notes: [], noteId: null, noteSearch: "", noteSubject: "", calendar: null, attempts: [], history: null, cards: [], flash: null, study: null, tasks: [], editingTask: null, sessions: [], timer: null, timerSetup: { subject: "", focus: 25, rest: 5 }, quizSetup: { subject: "", unit: "", kind: "", count: 10 }, newKind: "mcq", subjects: [], units: [], lessons: [], done: new Set(), subjectId: null, managing: false, lessonFilter: "", user: null, profile: null, questions: [], exams: [], scores: [], reviews: [], tab: "الرئيسية", quiz: null, filter: "", search: "", authMode: "signin", authCode: "", isAdmin: false, members: [], codes: [], newCode: null, editingQuestion: null, drafts: {}, settings: loadSettings() };
     const app = document.getElementById("app");
     let quizInterval = null;
     const busyForms = new Set();
@@ -409,6 +409,7 @@
           userId: state.user.id, tab: state.tab, subjectId: state.subjectId, flash: state.flash, study: state.study, noteId: state.noteId, noteEdit: state.noteEdit, fileId: state.fileId, fileForm: state.fileForm, roomId: state.roomId, roomItem: state.roomItem, summaryId: state.summaryId, summaryForm: state.summaryForm, slotForm: state.slotForm, planWeek: state.planWeek, editingQuestion: state.editingQuestion,
           quiz: state.quiz && !state.quiz.submitted ? state.quiz : null
         }));
+        if (state.quiz?.fixed && !state.quiz.submitted) saveFixedRun(state.quiz);
       } catch (error) { console.warn("Could not save Hive session.", error); }
     }
     function saveDrafts() {
@@ -521,7 +522,7 @@
       return true;
     }
     async function refreshData() {
-      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people, summaries] = await Promise.all([
+      const [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people, summaries, fixedQuizzes, fixedQuestions] = await Promise.all([
         supabase.from("questions").select("*").order("created_at", { ascending: false }),
         supabase.from("exams").select("*").order("exam_at", { ascending: true }),
         supabase.from("weekly_scores").select("*").eq("week_start", weekStart()).order("points", { ascending: false }),
@@ -543,12 +544,16 @@
         supabase.from("room_members").select("room_id,user_id"),
         supabase.from("room_shares").select("id,room_id,owner_id,note_id,file_id,subject_id,term"),
         supabase.from("profiles").select("id,display_name").order("display_name", { ascending: true }),
-        supabase.from("subject_summaries").select("id,subject_id,term,title,file_path,file_mime,file_size,updated_at").order("created_at", { ascending: true })
+        supabase.from("subject_summaries").select("id,subject_id,term,title,file_path,file_mime,file_size,updated_at").order("created_at", { ascending: true }),
+        supabase.from("fixed_quizzes").select("id,title,subject_id,created_at").order("created_at", { ascending: true }),
+        supabase.from("fixed_quiz_questions").select("quiz_id,question_id,position,section").order("position", { ascending: true })
       ]);
-      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people, summaries]) {
+      for (const result of [questions, exams, scores, reviews, profile, subjects, units, lessons, progress, cards, tasks, sessions, attempts, notes, slots, goal, files, rooms, roomMembers, roomShares, people, summaries, fixedQuizzes, fixedQuestions]) {
         if (result.error) throw result.error;
       }
       state.questions = questions.data;
+      state.fixedQuizzes = fixedQuizzes.data;
+      state.fixedQuestions = fixedQuestions.data;
       state.exams = exams.data;
       state.scores = scores.data;
       state.reviews = reviews.data.map(row => row.question_id);
@@ -1361,6 +1366,54 @@
       };
       render();
     }
+    // ===== الاختبارات الثابتة: أسئلة محددة بترتيبها، وإجاباتها تُحفظ على الجهاز ليكملها العضو لاحقًا =====
+    const FIXED_KEY = "hive-fixed-quiz-v1";
+    const fixedKey = ({ id, section }) => `${id}|${section}`;
+    function fixedRuns() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(FIXED_KEY) || "{}");
+        return saved.userId === state.user?.id && saved.runs || {};
+      } catch { return {}; }
+    }
+    const saveFixedRuns = runs => localStorage.setItem(FIXED_KEY, JSON.stringify({ userId: state.user.id, runs }));
+    function saveFixedRun({ fixed, questions, answers }) {
+      const given = questions.map((question, index) => [question.id, answers[index]]).filter(([, answer]) => answer != null);
+      if (given.length) saveFixedRuns({ ...fixedRuns(), [fixedKey(fixed)]: Object.fromEntries(given) });
+    }
+    function dropFixedRun(fixed) {
+      const runs = fixedRuns();
+      delete runs[fixedKey(fixed)];
+      try { saveFixedRuns(runs); } catch (error) { console.warn("Could not clear the saved quiz.", error); }
+    }
+    function fixedList(id, section = "") {
+      const byId = new Map(state.questions.map(question => [question.id, question]));
+      return state.fixedQuestions.filter(row => row.quiz_id === id && (!section || row.section === section)).map(row => byId.get(row.question_id)).filter(Boolean);
+    }
+    // ما أجابه العضو سابقًا من هذا الاختبار ولم ينهه.
+    function fixedAnswered(id, section) {
+      const run = fixedRuns()[fixedKey({ id, section })] || {};
+      return fixedList(id, section).filter(question => run[question.id] != null).length;
+    }
+    function startFixedQuiz(id, resume) {
+      const fixed = { id, section: state.fixedSection[id] || "", title: state.fixedQuizzes.find(quiz => quiz.id === id).title }, questions = fixedList(id, fixed.section);
+      if (!resume) dropFixedRun(fixed);
+      const run = fixedRuns()[fixedKey(fixed)] || {}, answers = questions.map(question => run[question.id] ?? undefined), next = answers.indexOf(undefined);
+      startQuiz(questions);
+      // المؤقت العام لا يناسب اختبارًا بهذا الطول.
+      Object.assign(state.quiz, { fixed, answers, deadline: null, index: next < 0 ? questions.length - 1 : next });
+      render(); scrollTo(0, 0);
+    }
+    function fixedQuizCard(quiz) {
+      const all = fixedList(quiz.id), trueFalse = all.filter(isTrueFalse).length;
+      if (!all.length) return "";
+      const rows = state.fixedQuestions.filter(row => row.quiz_id === quiz.id), sections = [...new Set(rows.map(row => row.section).filter(Boolean))];
+      const section = sections.includes(state.fixedSection[quiz.id]) ? state.fixedSection[quiz.id] : "", total = fixedList(quiz.id, section).length, answered = fixedAnswered(quiz.id, section);
+      return `<section class="card" style="--c:${subjectColor(quiz.subject_id)}">${subjectPill(subjectName(quiz.subject_id))}<h3 style="margin:10px 0 4px">${esc(quiz.title)}</h3>
+        <p class="muted small" style="margin-top:0">${[questionsLabel(all.length), all.length - trueFalse && `${all.length - trueFalse} اختيارات`, trueFalse && `${trueFalse} صح وخطأ`].filter(Boolean).join(" · ")}</p>
+        ${sections.length > 1 ? `<label class="field">ابدأ بـ<select data-fixed-section="${quiz.id}"><option value="">الاختبار كامل (${all.length})</option>${sections.map(name => `<option value="${esc(name)}" ${name === section ? "selected" : ""}>${esc(name)} (${fixedList(quiz.id, name).length})</option>`).join("")}</select></label>` : ""}
+        ${answered ? `${progressBar({ done: answered, total })}<p class="muted small">أجبت ${answered} من ${total}. إجاباتك محفوظة على هذا الجهاز.</p>` : ""}
+        <div class="actions">${answered ? `<button class="btn" data-resume-fixed="${quiz.id}">أكمل الاختبار</button><button class="btn secondary" data-start-fixed="${quiz.id}">ابدأ من جديد</button>` : `<button class="btn full" data-start-fixed="${quiz.id}">ابدأ الاختبار</button>`}</div></section>`;
+    }
     // اختبار من قائمة "أراجعها". ما يُجاب صح يخرج منها بعد حفظ النتيجة.
     const REVIEW_QUIZ = 20;
     const reviewQuestions = () => state.reviews.map(id => state.questions.find(question => question.id === id)).filter(Boolean);
@@ -1391,7 +1444,7 @@
       const { available, counts, selected } = quizCounts();
       const { subject, unit, kind } = state.quizSetup, units = quizUnits(), mistakes = reviewQuestions().length;
       const kinds = [["", "منوّع"], ["mcq", "اختيارات"], ["tf", "صح وخطأ"]];
-      return `<section class="card"><h2>اختبار جديد</h2>
+      return `${state.fixedQuizzes.map(fixedQuizCard).join("")}<section class="card"><h2>اختبار جديد</h2>
         <label class="field">المادة<select id="quizSubject"><option value="">كل المواد</option>${subjectOptions(subject)}</select></label>
         ${units.length ? `<label class="field">الوحدة<select id="quizUnit"><option value="">كل الوحدات</option>${units.map(item => `<option value="${item.id}" ${unit === item.id ? "selected" : ""}>${esc(item.name)} (${unitQuestions(item.id)})</option>`).join("")}</select></label>` : ""}
         <div class="field">نوع الأسئلة<div class="segment" style="margin:0">${kinds.map(([value, label]) => `<button data-quiz-kind="${value}" aria-pressed="${kind === value}" class="${kind === value ? "active" : ""}">${label}</button>`).join("")}</div></div>
@@ -2916,7 +2969,7 @@
         <div class="actions"><button class="btn" id="newQuiz">اختبار جديد</button>${state.quiz.attemptId ? `<button class="btn secondary" data-attempt="${state.quiz.attemptId}">${state.quiz.score < total ? "راجع أخطاءك" : "راجع الأسئلة"}</button>` : ""}</div>${state.quiz.review && reviewQuestions().length ? `<div style="margin-top:10px">${reviewQuizButton()}</div>` : ""}</section>`;
       const question = state.quiz.questions[state.quiz.index];
       const answer = state.quiz.answers[state.quiz.index];
-      return `<section class="card"><div class="row">${subjectPill(question.subject)}
+      return `<section class="card">${state.quiz.fixed ? `<h3 style="margin-top:0">${esc(state.quiz.fixed.title)}${state.quiz.fixed.section ? `<br><span class="muted small">${esc(state.quiz.fixed.section)}</span>` : ""}</h3>` : ""}<div class="row">${subjectPill(question.subject)}
         <div class="actions"><span class="muted">السؤال ${state.quiz.index + 1} من ${total}</span>${state.quiz.deadline ? '<span class="timer" id="quizTimer"></span>' : ""}</div></div>
         ${progressBar({ done: state.quiz.index + 1, total })}
         <h2 style="margin-top:18px">${esc(questionTitle(question.question_text))}</h2>${questionFigure(question.question_text)}
@@ -2924,7 +2977,7 @@
         ${answer !== undefined ? `<div class="notice ${answer === question.correct_index ? "success" : "error"}"><strong>${answer === question.correct_index ? "إجابة صحيحة!" : `الإجابة الصحيحة: ${esc(question.choices[question.correct_index])}`}</strong><br>${esc(question.explanation)}</div>` : ""}
         <div class="row"><button class="btn ghost" id="prevQuestion" ${state.quiz.index === 0 ? "disabled" : ""}>السابق</button><span class="spacer"></span>
           <button class="btn" id="nextQuestion" ${answer === undefined || state.quiz.submitting ? "disabled" : ""}>${state.quiz.index === total - 1 ? "إنهاء الاختبار" : "التالي"}</button></div>
-        <div style="margin-top:14px;text-align:center"><button class="btn danger small" id="cancelQuiz" ${state.quiz.submitting ? "disabled" : ""}>إلغاء الاختبار</button></div>
+        <div class="actions" style="margin-top:14px;justify-content:center">${state.quiz.fixed ? `<button class="btn secondary small" id="pauseQuiz" ${state.quiz.submitting ? "disabled" : ""}>أكمل لاحقًا</button>` : ""}<button class="btn danger small" id="cancelQuiz" ${state.quiz.submitting ? "disabled" : ""}>إلغاء الاختبار</button></div>
       </section>`;
     }
 
@@ -3222,7 +3275,16 @@
       });
       document.getElementById("cancelQuiz")?.addEventListener("click", () => {
         if (!confirm("هل تريد إلغاء هذا الاختبار؟ لن تُحسب إجاباتك.")) return;
+        if (state.quiz.fixed) dropFixedRun(state.quiz.fixed);
         state.quiz = null; render();
+      });
+      on("pauseQuiz", () => { saveSession(); state.quiz = null; render(); scrollTo(0, 0); notify("حُفظت إجاباتك. تقدر تكمل من صفحة الاختبارات."); });
+      document.querySelectorAll("[data-fixed-section]").forEach(select => select.onchange = () => { state.fixedSection[select.dataset.fixedSection] = select.value; render(); });
+      document.querySelectorAll("[data-resume-fixed]").forEach(button => button.onclick = () => startFixedQuiz(button.dataset.resumeFixed, true));
+      document.querySelectorAll("[data-start-fixed]").forEach(button => button.onclick = () => {
+        const id = button.dataset.startFixed;
+        if (fixedAnswered(id, state.fixedSection[id] || "") && !confirm("هل تريد البدء من جديد؟ ستُمسح إجاباتك المحفوظة في هذا الاختبار.")) return;
+        startFixedQuiz(id, false);
       });
       document.getElementById("newQuiz")?.addEventListener("click", () => { state.quiz = null; render(); });
       document.getElementById("darkModeSetting")?.addEventListener("change", event => {
@@ -3335,6 +3397,7 @@
         state.quiz.attemptId = data.attempt_id;
         if (state.quiz.review) await clearReviewed(state.quiz);
         state.quiz.submitted = true;
+        if (state.quiz.fixed) dropFixedRun(state.quiz.fixed);
         await loadAndRender();
       } catch (error) {
         state.quiz.submitting = false;
